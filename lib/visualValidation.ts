@@ -31,7 +31,17 @@ export function isVisualSummary(value: unknown, paperVersion: string, demo = fal
   if (new Set(slides.map((slide) => slide.heading)).size !== slides.length) return false;
   if (slides[0].role !== "finding" || slides.at(-1)?.role !== "limits") return false;
   if (!["method", "evidence"].every((role) => slides.some((slide) => slide.role === role))) return false;
-  return slides.every(({ visual, evidenceIds, latex }) => {
+  return slides.every(({ visual, evidenceIds, latex, art }, index) => {
+    if (value.formatVersion === 2) {
+      if ((index === 0) !== !!art || visual.kind === "figure") return false;
+      if (visual.kind === "chart" && index === 0 && visual.evidenceIds.length > 3) return false;
+      if (visual.kind === "branch" || visual.kind === "sequence" || visual.kind === "comparison") {
+        const items = visual.kind === "branch" ? [visual.center, ...visual.items] : visual.items;
+        if (items.some(({ title, detail }) => detail !== undefined || !title.trim() || title.length > 32 || title.trim().split(/\s+/).length > 4)
+          || items.filter((item) => item.emphasis).length > 1) return false;
+      }
+    } else if (art || visual.kind === "branch") return false;
+    if (art && (demo ? !!art.image : !!art.demo)) return false;
     if (evidenceIds.some((id) => !records.has(id)) || (latex && !validMath(latex))) return false;
     if (visual.kind === "schematic") return demo;
     if (visual.kind === "number-line") {

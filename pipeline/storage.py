@@ -46,8 +46,10 @@ class ArchiveStore:
             raise RuntimeError("Supabase returned an unexpected response.")
         return payload
 
-    def revision(self, arxiv_id: str, version: int | None = None) -> dict | None:
-        params = {"arxiv_id": f"eq.{arxiv_id}", "format_version": "eq.1", "order": "version.desc", "limit": "1"}
+    def revision(self, arxiv_id: str, version: int | None = None, format_version: int | None = None) -> dict | None:
+        params = {"arxiv_id": f"eq.{arxiv_id}", "order": "version.desc,format_version.desc", "limit": "1"}
+        if format_version is not None:
+            params["format_version"] = f"eq.{format_version}"
         if version is not None:
             params["version"] = f"eq.{version}"
         rows = self.request("GET", "lattice_visual_revisions", params=params)
@@ -63,7 +65,7 @@ class ArchiveStore:
         if summary["paperVersion"] != paper.version_id or summary["sourceScope"].startswith("demo-"):
             raise ValueError("A draft must match its live paper revision.")
         rows = self.request("POST", "lattice_visual_revisions",
-                            body={"arxiv_id": paper.arxiv_id, "version": paper.version, "format_version": 1,
+                            body={"arxiv_id": paper.arxiv_id, "version": paper.version, "format_version": summary["formatVersion"],
                                   "summary": summary, "model": model},
                             prefer="resolution=ignore-duplicates,return=representation")
         return bool(rows)
@@ -75,7 +77,7 @@ class ArchiveStore:
         VALIDATOR.validate(revision["summary"])
         rows = self.request("PATCH", "lattice_visual_revisions",
                             params={"arxiv_id": f"eq.{arxiv_id}", "version": f"eq.{version}",
-                                    "format_version": "eq.1", "reviewed_at": "is.null"},
+                                    "format_version": f"eq.{revision['format_version']}", "reviewed_at": "is.null"},
                             body={"reviewed_at": datetime.now(UTC).isoformat()}, prefer="return=representation")
         return bool(rows)
 

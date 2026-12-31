@@ -1,8 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowRight, CircleHelp } from "lucide-react";
+import { ArrowRight, CircleHelp } from "lucide-react";
+import Image from "next/image";
 import { useState, type CSSProperties } from "react";
-import type { Evidence, Scene, Slide, Visual, VisualItem } from "@/lib/types";
+import type { CoverArt, Evidence, Scene, Slide, Visual, VisualItem } from "@/lib/types";
+import { Transit, TransitLimits, TransitMethod, TransitWeights } from "./AstronomyDiagrams";
+import { GraphicGlyph } from "./GraphicGlyph";
 
 function Chain({ isolated }: { isolated: boolean }) {
   return (
@@ -31,39 +34,6 @@ function QuantumChain() {
   );
 }
 
-function Transit() {
-  return (
-    <div className="transit-scene">
-      <div className="transit-track">
-        <span className="transit-label">Expected crossing</span>
-        <span className="transit-origin" />
-        <span className="orbit-marker orbit-marker-early"><i /><b /></span>
-        <span className="orbit-marker orbit-marker-late"><b /><i /></span>
-        <span className="transit-early">Earlier</span>
-        <span className="transit-late">Later</span>
-      </div>
-      <div className="scene-key"><span /><b>Planet</b> <i /><b>Moon</b></div>
-    </div>
-  );
-}
-
-function TransitWeights() {
-  return (
-    <div className="scene-stack">
-      <div className="scene-panel scene-highlight">
-        <strong>Precisely timed</strong>
-        <div className="weight-track"><span /></div>
-        <small>More weight</small>
-      </div>
-      <div className="scene-panel">
-        <strong>Less precisely timed</strong>
-        <div className="weight-track weight-track-wide"><span /></div>
-        <small>Less weight</small>
-      </div>
-    </div>
-  );
-}
-
 function LatticeStrip({ compressed }: { compressed: boolean }) {
   return (
     <div className="lattice-strip" data-compressed={compressed}>
@@ -81,24 +51,56 @@ function Perovskite() {
   );
 }
 
-const scenes = { "quantum-chain": QuantumChain, transit: Transit, "transit-weights": TransitWeights, perovskite: Perovskite };
+const scenes = {
+  "quantum-chain": QuantumChain, transit: Transit, "transit-weights": TransitWeights,
+  "transit-method": TransitMethod, "transit-limits": TransitLimits, perovskite: Perovskite,
+};
 
-function Schematic({ scene }: { scene: Scene }) {
+function Schematic({ scene, cover }: { scene: Scene; cover: boolean }) {
   const Diagram = scenes[scene];
-  return <div className="schematic" aria-hidden="true"><Diagram /></div>;
+  return <div className="schematic" aria-hidden="true">{scene === "transit" ? <Transit compact={cover} /> : <Diagram />}</div>;
+}
+
+function Item({ item }: { item: VisualItem }) {
+  return (
+    <div className="figure-item" data-emphasis={item.emphasis || undefined}>
+      <GraphicGlyph kind={item.glyph ?? "nodes"} />
+      <strong>{item.title}</strong>
+    </div>
+  );
 }
 
 function DiagramItems({ items, sequence }: { items: readonly VisualItem[]; sequence: boolean }) {
   const List = sequence ? "ol" : "ul";
   return (
     <List className={sequence ? "visual-sequence" : "visual-comparison"} aria-hidden="true">
-      {items.map((item, index) => (
-        <li key={index} data-emphasis={item.emphasis || undefined}>
-          {sequence && index > 0 && <ArrowDown className="visual-step-arrow" size={16} />}
-          <div><strong>{item.title}</strong>{item.detail && <span>{item.detail}</span>}</div>
-        </li>
-      ))}
+      {items.map((item, index) => <li key={index}><Item item={item} /></li>)}
     </List>
+  );
+}
+
+function Branch({ visual }: { visual: Extract<Visual, { kind: "branch" }> }) {
+  return (
+    <div className="visual-branch" data-direction={visual.direction} aria-hidden="true">
+      <Item item={visual.center} />
+      <span className="branch-join"><ArrowRight size={18} /></span>
+      <div className="branch-items">
+        {visual.items.map((item, index) => <Item item={item} key={index} />)}
+      </div>
+    </div>
+  );
+}
+
+function CoverIllustration({ art }: { art: CoverArt }) {
+  const source = art.demo ? `/explainers/${art.demo}.webp` : art.image;
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="cover-illustration" data-motif={art.motif}>
+      {source && !failed
+        ? <Image src={source} alt="" width={1140} height={641} unoptimized onError={() => setFailed(true)} />
+        : <div className="motif-art" aria-hidden="true"><GraphicGlyph kind={art.motif} /></div>}
+      <span>Concept illustration</span>
+    </div>
   );
 }
 
@@ -178,25 +180,43 @@ function visualLabel(visual: Visual, illustrative: boolean) {
     case "number-line": return "Worked example";
     case "sequence": return "Process diagram";
     case "comparison": return "Comparison";
+    case "branch": return "Relationship diagram";
     case "chart": return illustrative ? "Illustrative values" : "Reported data";
     case "figure": return "Figure from the paper";
   }
 }
 
-export function VisualExplainer({ slide, evidence, illustrative = false }: { slide: Slide; evidence: readonly Evidence[]; illustrative?: boolean }) {
-  const visual = slide.visual;
+export function VisualExplainer({ slide, evidence, illustrative = false, enlarged = false, legacy = false }: {
+  slide: Slide;
+  evidence: readonly Evidence[];
+  illustrative?: boolean;
+  enlarged?: boolean;
+  legacy?: boolean;
+}) {
+  const { visual, art } = slide;
+  const oldItems = legacy && (visual.kind === "comparison" || visual.kind === "sequence") ? visual.items : [];
   return (
-    <figure className="visual-explainer">
+    <figure className="visual-explainer" data-cover={!!art || undefined}>
       <div className="visual-frame" data-visual={visual.kind}>
-        <span className="visual-kind">{visualLabel(visual, illustrative)}</span>
-        {visual.kind === "schematic" && <Schematic scene={visual.scene} />}
-        {(visual.kind === "comparison" || visual.kind === "sequence") && <DiagramItems items={visual.items} sequence={visual.kind === "sequence"} />}
-        {visual.kind === "number-line" && <NumberLine visual={visual} />}
-        {visual.kind === "chart" && <Chart evidence={evidence} ids={visual.evidenceIds} />}
-        {visual.kind === "figure" && <PaperFigure key={visual.imageUrl} visual={visual} />}
-        <span className="sr-only">{slide.description}</span>
+        {art && <CoverIllustration art={art} key={art.demo ?? art.image ?? art.motif} />}
+        <div className="visual-linework">
+          {!art && <span className="visual-kind">{visualLabel(visual, illustrative)}</span>}
+          {visual.kind === "schematic" && <Schematic scene={visual.scene} cover={!!art} />}
+          {(visual.kind === "comparison" || visual.kind === "sequence") && <DiagramItems items={visual.items} sequence={visual.kind === "sequence"} />}
+          {visual.kind === "branch" && <Branch visual={visual} />}
+          {visual.kind === "number-line" && <NumberLine visual={visual} />}
+          {visual.kind === "chart" && <Chart evidence={evidence} ids={visual.evidenceIds} />}
+          {visual.kind === "figure" && <PaperFigure key={visual.imageUrl} visual={visual} />}
+          <span className="sr-only">{slide.description}</span>
+        </div>
       </div>
-      <figcaption>{slide.caption}</figcaption>
+      <figcaption>
+        {!enlarged && <h3>{slide.heading}</h3>}
+        <p>{slide.caption}</p>
+        {oldItems.some((item) => item.detail) && <ul className="legacy-figure-notes">
+          {oldItems.filter((item) => item.detail).map((item, index) => <li key={index}>{item.title} · {item.detail}</li>)}
+        </ul>}
+      </figcaption>
     </figure>
   );
 }

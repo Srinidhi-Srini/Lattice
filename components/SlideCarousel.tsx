@@ -14,6 +14,10 @@ const slideLabels = {
   limits: "Limits",
 };
 
+function slideLeft(viewport: HTMLDivElement, slide: Element) {
+  return viewport.scrollLeft + slide.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
+}
+
 export function SlideCarousel({ summary, title, detail = false }: { summary: VisualSummary; title: string; detail?: boolean }) {
   const { slides, evidence, sourceRefs, sourceScope } = summary;
   const [current, setCurrent] = useState(0);
@@ -46,9 +50,10 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
 
   function goTo(index: number) {
     const element = viewport.current;
-    if (!element || index < 0 || index >= count) return;
+    const slide = element?.children[index];
+    if (!element || !slide) return;
     element.scrollTo({
-      left: index * element.clientWidth,
+      left: slideLeft(element, slide),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
   }
@@ -60,12 +65,31 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
     const resize = new ResizeObserver(() => {
       if (width === element.clientWidth) return;
       width = element.clientWidth;
-      element.scrollTo({ left: activeIndex.current * width, behavior: "instant" });
+      const slide = element.children[activeIndex.current];
+      if (slide) element.scrollTo({ left: slideLeft(element, slide), behavior: "instant" });
     });
 
     resize.observe(element);
     return () => resize.disconnect();
   }, []);
+
+  useEffect(() => {
+    const element = viewport.current;
+    const slide = element?.children[current];
+    if (!element || !slide) return;
+    const fit = () => {
+      if (Math.abs(element.scrollLeft - slideLeft(element, slide)) > 1) return;
+      element.style.height = `${Math.ceil(slide.getBoundingClientRect().height)}px`;
+    };
+    fit();
+    const resize = new ResizeObserver(fit);
+    resize.observe(slide);
+    element.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      resize.disconnect();
+      element.removeEventListener("scroll", fit);
+    };
+  }, [current]);
 
   function handleKeys(event: KeyboardEvent<HTMLElement>) {
     if (dialog.current?.open) return;
@@ -88,8 +112,7 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
               <span className="slide-label">{slideLabels[slide.role]}</span>
               {abstractOnly && <span className="abstract-scope">Abstract only</span>}
             </div>
-            <h3>{slide.heading}</h3>
-            <VisualExplainer slide={slide} evidence={evidence} illustrative={illustrative} />
+            <VisualExplainer slide={slide} evidence={evidence} illustrative={illustrative} legacy={summary.formatVersion === 1} />
             {slide.latex && <MathBlock latex={slide.latex} active={index === current} />}
           </div>
         ))}
@@ -138,7 +161,7 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
                 <div className="graphic-pan" role="group" aria-label="Enlarged graphic" tabIndex={zoom > 1 ? 0 : undefined}>
                   <div style={{ width: `${zoom * 100}%` }}>
                     <div style={{ width: `${100 / zoom}%`, zoom }}>
-                      <VisualExplainer slide={selected} evidence={evidence} illustrative={illustrative} />
+                      <VisualExplainer slide={selected} evidence={evidence} illustrative={illustrative} enlarged legacy={summary.formatVersion === 1} />
                     </div>
                   </div>
                 </div>

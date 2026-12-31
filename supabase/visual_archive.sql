@@ -22,7 +22,7 @@ create index lattice_papers_field on public.lattice_papers (field, published_at 
 create table public.lattice_visual_revisions (
   arxiv_id text not null,
   version integer not null,
-  format_version integer not null check (format_version = 1),
+  format_version integer not null check (format_version in (1, 2)),
   summary jsonb not null check (
     jsonb_typeof(summary) = 'object'
     and (summary->'formatVersion' = to_jsonb(format_version)) is true
@@ -55,8 +55,8 @@ create view public.lattice_archive with (security_invoker = true) as
   from public.lattice_papers p
   left join public.lattice_visual_revisions r
     on r.arxiv_id = p.arxiv_id and r.version = p.version
-    and r.format_version = 1 and r.reviewed_at is not null
-  order by p.arxiv_id, (r.summary is not null) desc, p.version desc;
+    and r.reviewed_at is not null
+  order by p.arxiv_id, (r.summary is not null) desc, p.version desc, r.format_version desc nulls last;
 
 revoke all on public.lattice_archive from public, anon, authenticated;
 grant select on public.lattice_archive to anon, authenticated, service_role;

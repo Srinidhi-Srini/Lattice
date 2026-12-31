@@ -165,3 +165,35 @@ test("leads with a graphic and exposes the linked demo evidence and enlarged vie
   await enlarged.getByRole("button", { name: "Close" }).click();
   await expect(enlarged).not.toBeVisible();
 });
+
+test("renders editorial art only on the cover and exact timing marks on later slides", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  if (info.project.name === "mobile") await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto("/paper/demo-moon-transit-timing");
+  const active = page.locator('.slide[aria-hidden="false"]');
+  await expect(active.locator(".cover-illustration img")).toBeVisible();
+  await expect(active.locator(".cover-illustration img")).toHaveAttribute("src", "/explainers/astronomy.webp");
+  await expect.poll(() => active.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Go to slide 2" }).click();
+  await expect(active.locator(".cover-illustration")).toHaveCount(0);
+  await expect(active.locator('[data-track="original"] .arrival-mark')).toHaveCount(5);
+  await expect(active.locator('[data-track="shifted"] .arrival-mark')).toHaveCount(5);
+  await expect(active.locator(".arrival-mark[data-shifted=true]")).toHaveCount(2);
+  await expect(active.getByText("Precision weights", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Go to slide 3" }).click();
+  await expect(active.locator(".uncertainty-band i")).toHaveCount(2);
+  const centers = await active.locator(".uncertainty-band i").evaluateAll((dots) =>
+    dots.map((dot) => dot.getBoundingClientRect().x));
+  expect(centers).toHaveLength(2);
+  expect(Math.abs(centers[0] - centers[1])).toBeLessThan(1);
+
+  await page.getByRole("button", { name: "Go to slide 4" }).click();
+  await expect(active.locator(".candidate-causes")).toContainText("Other planet");
+  await expect(active.locator(".effect-timing")).toContainText("Timing shift");
+  await expect.poll(() => page.locator(".slide-viewport").evaluate((viewport) => {
+    const slide = viewport.querySelector('.slide[aria-hidden="false"]');
+    return slide ? Math.abs(viewport.clientHeight - slide.getBoundingClientRect().height) : Infinity;
+  })).toBeLessThan(1);
+});

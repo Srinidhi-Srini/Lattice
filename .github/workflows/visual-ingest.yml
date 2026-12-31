@@ -21,6 +21,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_ART_MODEL: ${{ vars.GEMINI_ART_MODEL }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
       ARXIV_USER_AGENT: ${{ vars.ARXIV_USER_AGENT }}
     steps:

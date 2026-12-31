@@ -16,7 +16,7 @@
   "published_at": "2026-07-01T00:00:00+00:00",
   "updated_at": "2026-07-01T00:00:00+00:00",
   "summary": {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "paperVersion": "2607.00001v1",
     "sourceScope": "html",
     "sourceRefs": [
@@ -26,17 +26,17 @@
         "url": "https://arxiv.org/html/2607.00001v1#T1"
       },
       {
-        "id": "s-2",
+        "id": "s-3",
         "label": "Method",
         "url": "https://arxiv.org/html/2607.00001v1#method"
       },
       {
-        "id": "s-3",
+        "id": "s-4",
         "label": "Results",
         "url": "https://arxiv.org/html/2607.00001v1#results"
       },
       {
-        "id": "s-4",
+        "id": "s-5",
         "label": "Limitations",
         "url": "https://arxiv.org/html/2607.00001v1#limits"
       }
@@ -74,22 +74,22 @@
         }
       },
       {
-        "id": "e-3",
+        "id": "e-4",
         "kind": "method",
         "claim": "We compare an insulated sensor with a baseline sensor and keep both in the same temperature chamber.",
-        "sourceRefId": "s-2"
-      },
-      {
-        "id": "e-5",
-        "kind": "finding",
-        "claim": "Insulation lengthened the time required to reach the same calibration endpoint in the chamber.",
         "sourceRefId": "s-3"
       },
       {
         "id": "e-6",
+        "kind": "finding",
+        "claim": "Insulation lengthened the time required to reach the same calibration endpoint in the chamber.",
+        "sourceRefId": "s-4"
+      },
+      {
+        "id": "e-7",
         "kind": "limit",
         "claim": "The chamber temperature was fixed, so performance outdoors remains untested in this experiment.",
-        "sourceRefId": "s-4"
+        "sourceRefId": "s-5"
       }
     ],
     "slides": [
@@ -99,7 +99,7 @@
         "caption": "Compare the same endpoint in the chamber.",
         "description": "The baseline attained the endpoint sooner than the insulated sensor.",
         "evidenceIds": [
-          "e-5",
+          "e-6",
           "e-1",
           "e-2"
         ],
@@ -109,6 +109,9 @@
             "e-1",
             "e-2"
           ]
+        },
+        "art": {
+          "motif": "measure"
         }
       },
       {
@@ -117,18 +120,16 @@
         "caption": "Compare calibration under the same conditions.",
         "description": "Calibrate both sensors and compare their response times.",
         "evidenceIds": [
-          "e-3"
+          "e-4"
         ],
         "visual": {
           "kind": "sequence",
           "items": [
             {
-              "title": "Calibrate",
-              "detail": "Match the instruments"
+              "title": "Calibrate"
             },
             {
-              "title": "Measure",
-              "detail": "Use the same endpoint"
+              "title": "Measure"
             }
           ]
         }
@@ -156,18 +157,16 @@
         "caption": "Outdoor performance remains open.",
         "description": "The comparison covers the chamber and leaves outdoor conditions untested.",
         "evidenceIds": [
-          "e-6"
+          "e-7"
         ],
         "visual": {
           "kind": "comparison",
           "items": [
             {
-              "title": "Tested",
-              "detail": "Temperature chamber"
+              "title": "Tested"
             },
             {
-              "title": "Open",
-              "detail": "Outdoor performance"
+              "title": "Open"
             }
           ]
         }

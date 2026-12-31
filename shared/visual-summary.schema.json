@@ -12,7 +12,11 @@
   ],
   "properties": {
     "formatVersion": {
-      "const": 1
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
     },
     "paperVersion": {
       "type": "string",
@@ -187,6 +191,9 @@
         },
         "emphasis": {
           "type": "boolean"
+        },
+        "glyph": {
+          "$ref": "#/definitions/glyph"
         }
       }
     },
@@ -299,7 +306,9 @@
                 "quantum-chain",
                 "transit",
                 "transit-weights",
-                "perovskite"
+                "perovskite",
+                "transit-method",
+                "transit-limits"
               ]
             }
           }
@@ -396,6 +405,39 @@
               "maxItems": 4
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "center",
+            "direction",
+            "items"
+          ],
+          "properties": {
+            "kind": {
+              "const": "branch"
+            },
+            "center": {
+              "$ref": "#/definitions/item"
+            },
+            "direction": {
+              "type": "string",
+              "enum": [
+                "out",
+                "in"
+              ]
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/item"
+              },
+              "minItems": 2,
+              "maxItems": 3
+            }
+          }
         }
       ]
     },
@@ -452,6 +494,48 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 500
+        },
+        "art": {
+          "$ref": "#/definitions/art"
+        }
+      }
+    },
+    "glyph": {
+      "type": "string",
+      "enum": [
+        "orbit",
+        "wave",
+        "lattice",
+        "interval",
+        "nodes",
+        "measure",
+        "layers",
+        "signal"
+      ]
+    },
+    "art": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "motif"
+      ],
+      "properties": {
+        "motif": {
+          "$ref": "#/definitions/glyph"
+        },
+        "demo": {
+          "type": "string",
+          "enum": [
+            "astronomy",
+            "mathematics",
+            "materials",
+            "physics"
+          ]
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 131100,
+          "pattern": "^data:image/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$"
         }
       }
     }

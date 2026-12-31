@@ -1,4 +1,4 @@
-import type { DemoPaper, EvidenceKind, SlideRole, Visual, VisualSummary } from "./types";
+import type { CoverArt, DemoPaper, EvidenceKind, SlideRole, Visual, VisualSummary } from "./types";
 
 type DemoBeat = {
   role: SlideRole;
@@ -9,13 +9,14 @@ type DemoBeat = {
   evidence: string;
   kind?: EvidenceKind;
   visual: Visual;
+  art?: CoverArt;
   latex?: string;
 };
 
 function demoSummary(id: DemoPaper["id"], beats: readonly DemoBeat[], abstractOnly = false): VisualSummary {
   const sourceRefId = (index: number) => abstractOnly ? "abstract" : `section-${index + 1}`;
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     paperVersion: id,
     sourceScope: abstractOnly ? "demo-abstract" : "demo-full-text",
     sourceRefs: abstractOnly
@@ -27,8 +28,8 @@ function demoSummary(id: DemoPaper["id"], beats: readonly DemoBeat[], abstractOn
       claim: beat.evidence,
       sourceRefId: sourceRefId(index),
     })),
-    slides: beats.map(({ role, heading, caption, description, visual, latex }, index) => ({
-      role, heading, caption, description, visual, latex, evidenceIds: [`e-${index + 1}`],
+    slides: beats.map(({ role, heading, caption, description, visual, art, latex }, index) => ({
+      role, heading, caption, description, visual, art, latex, evidenceIds: [`e-${index + 1}`],
     })),
   };
 }
@@ -51,6 +52,7 @@ export const papers: readonly DemoPaper[] = [
         description: "Two chains start with the same occupied boundary. With timing errors alone, occupation spreads into the interior more readily. With interior-only dephasing, more occupation stays near the boundary.",
         evidence: "In the simulated open chains, sufficiently strong interior dephasing slowed the loss of edge occupation relative to timing errors alone.",
         visual: { kind: "schematic", scene: "quantum-chain" },
+        art: { motif: "nodes", demo: "physics" },
       },
       {
         role: "method", section: "methods", heading: "Start at the edge and repeat the drive",
@@ -58,9 +60,9 @@ export const papers: readonly DemoPaper[] = [
         description: "Prepare a particle at one end, repeat a two-step hopping drive with timing errors, and measure occupation of the first two sites.",
         evidence: "The simulations used timing errors alone as the baseline and followed edge occupation cycle by cycle.",
         visual: { kind: "sequence", items: [
-          { title: "Prepare", detail: "Particle on the first site" },
-          { title: "Drive", detail: "Repeat the two hopping steps" },
-          { title: "Read out", detail: "Measure the first two sites", emphasis: true },
+          { title: "Prepare", glyph: "nodes" },
+          { title: "Drive", glyph: "wave" },
+          { title: "Read out", glyph: "measure", emphasis: true },
         ] },
       },
       {
@@ -70,8 +72,8 @@ export const papers: readonly DemoPaper[] = [
         evidence: "The first two site occupations are summed to measure edge survival; the observable does not track phase coherence.",
         latex: String.raw`P_{\mathrm{edge}}(n)=P_1(n)+P_2(n)`,
         visual: { kind: "comparison", items: [
-          { title: "Sites 1 + 2", detail: "Counted as the boundary", emphasis: true },
-          { title: "Remaining sites", detail: "Outside the readout" },
+          { title: "First two sites", glyph: "interval", emphasis: true },
+          { title: "Remaining sites", glyph: "nodes" },
         ] },
       },
       {
@@ -80,8 +82,8 @@ export const papers: readonly DemoPaper[] = [
         description: "Selective interior dephasing showed an occupation advantage in the simulated regime. Applying dephasing everywhere removed that advantage.",
         evidence: "Uniform dephasing removed the advantage in the same simulation window. The study leaves preservation of useful coherence open.",
         visual: { kind: "comparison", items: [
-          { title: "Interior only", detail: "Edge occupation lasts longer", emphasis: true },
-          { title: "All sites", detail: "The modeled advantage disappears" },
+          { title: "Interior only", glyph: "nodes", emphasis: true },
+          { title: "All sites", glyph: "nodes" },
         ] },
       },
     ]),
@@ -97,6 +99,7 @@ export const papers: readonly DemoPaper[] = [
         caption: "Two blocks of width 2 starting at 0 and 6 produce three disjoint sum intervals.",
         description: "The worked example places sum intervals at 0–2, 6–8, and 12–14. Each contributes three distinct integers.",
         evidence: "With k blocks of width m and separation of at least 2m − 1 between unordered start sums, each pair contributes a full distinct interval.",
+        art: { motif: "interval", demo: "mathematics" },
         visual: { kind: "number-line", start: 0, end: 14, intervals: [
           { start: 0, end: 2, label: "0–2" }, { start: 6, end: 8, label: "6–8" }, { start: 12, end: 14, label: "12–14" },
         ] },
@@ -107,9 +110,9 @@ export const papers: readonly DemoPaper[] = [
         description: "Choose a pair of blocks, add their start positions, then let both offsets range from zero to m minus one.",
         evidence: "All offsets from 0 to 2m − 2 occur, so each start sum generates an integer interval of length 2m − 1.",
         visual: { kind: "sequence", items: [
-          { title: "Select a pair", detail: "Repeated starts are allowed" },
-          { title: "Add the starts", detail: "This sets the left endpoint" },
-          { title: "Add the offsets", detail: "This fills the interval", emphasis: true },
+          { title: "Select a pair", glyph: "layers" },
+          { title: "Add the starts", glyph: "signal" },
+          { title: "Add the offsets", glyph: "interval", emphasis: true },
         ] },
       },
       {
@@ -119,8 +122,8 @@ export const papers: readonly DemoPaper[] = [
         evidence: "The disjoint interval argument gives k(k + 1)(2m − 1)/2 for the size of the sumset.",
         latex: String.raw`|A+A|=\frac{k(k+1)}{2}(2m-1)`,
         visual: { kind: "comparison", items: [
-          { title: "k(k + 1)/2", detail: "Unordered pairs" },
-          { title: "2m − 1", detail: "Integers per pair", emphasis: true },
+          { title: "Block pairs", glyph: "layers" },
+          { title: "Interval width", glyph: "interval", emphasis: true },
         ] },
       },
       {
@@ -143,22 +146,19 @@ export const papers: readonly DemoPaper[] = [
     date: "2026-12-16", readMinutes: 2,
     summary: demoSummary(transit, [
       {
-        role: "finding", section: "abstract", heading: "Precise transits carry more of the signal",
+        role: "finding", section: "abstract", heading: "Precise timings help recover simulated moon signals",
         caption: "A moon can shift a planet’s transit time. In the simulated comparison, weighting precise transits improved recovery when timing errors varied.",
         description: "A planet and moon move around a shared center. The planet can cross sooner or later than expected. The arrangement is a schematic, not an observed orbit.",
         evidence: "The fictional abstract reports improved recovery of injected periodic timing shifts when transit timing uncertainties varied substantially.",
         visual: { kind: "schematic", scene: "transit" },
+        art: { motif: "orbit", demo: "astronomy" },
       },
       {
         role: "method", section: "abstract", heading: "Inject a shift, then fit the timings",
         caption: "Compare a precision-weighted fit with an equally weighted fit on the same simulated transits.",
-        description: "Start with simulated times, inject periodic shifts, and compare how often both fits recover the shifts.",
+        description: "A schematic shows five simulated transit times. Two events shift, and the same five times are fit with equal weights and with precision weights.",
         evidence: "The comparison used simulated transit-time series with periodic shifts and evaluated precision-weighted versus equally weighted fits.",
-        visual: { kind: "sequence", items: [
-          { title: "Simulate", detail: "Generate transit times" },
-          { title: "Inject", detail: "Add periodic shifts" },
-          { title: "Compare", detail: "Weight by precision or equally", emphasis: true },
-        ] },
+        visual: { kind: "schematic", scene: "transit-method" },
       },
       {
         role: "evidence", section: "abstract", heading: "A narrower uncertainty gets more weight",
@@ -171,12 +171,9 @@ export const papers: readonly DemoPaper[] = [
       {
         role: "limits", section: "abstract", heading: "A timing signal has multiple explanations",
         caption: "The abstract supports a simulation result. A claim about an observed moon would require independent evidence.",
-        description: "The simulations support a recovery comparison. An observed signal could arise from another planet or other effects.",
+        description: "A moon or another planet could cause a timing shift. The abstract describes a simulation and provides no observational confirmation of a moon.",
         evidence: "The abstract describes simulations and gives no observational confirmation of an exomoon.",
-        visual: { kind: "comparison", items: [
-          { title: "Supported", detail: "Recovery of injected timing shifts", emphasis: true },
-          { title: "Still open", detail: "Whether an observed signal is due to a moon" },
-        ] },
+        visual: { kind: "schematic", scene: "transit-limits" },
       },
     ], true),
   },
@@ -192,6 +189,7 @@ export const papers: readonly DemoPaper[] = [
         description: "The first structural schematic has aligned octahedra. Under weak in-plane compression, the second shows rotated octahedra with approximately unchanged bond lengths. The drawing is not to scale.",
         evidence: "At small compressive strains the simulated metal–halide–metal angle fell, while average metal–halide bond lengths changed only slightly.",
         visual: { kind: "schematic", scene: "perovskite" },
+        art: { motif: "lattice", demo: "materials" },
       },
       {
         role: "method", section: "methods", heading: "Hold the strain fixed and vary the tilt",
@@ -199,8 +197,8 @@ export const papers: readonly DemoPaper[] = [
         description: "The two calculation branches hold the same strain. One fixes the unstrained octahedral angles and the other relaxes them.",
         evidence: "The model evaluated both fixed-tilt and relaxed configurations at each imposed in-plane strain.",
         visual: { kind: "comparison", items: [
-          { title: "Fixed tilt", detail: "Keep the unstrained octahedral angles" },
-          { title: "Relaxed tilt", detail: "Allow the angles to change", emphasis: true },
+          { title: "Fixed tilt", glyph: "lattice" },
+          { title: "Relaxed tilt", glyph: "lattice", emphasis: true },
         ] },
       },
       {
@@ -210,8 +208,8 @@ export const papers: readonly DemoPaper[] = [
         evidence: "The relaxed-tilt calculation had lower total energy than the fixed-tilt calculation in the small-strain regime.",
         latex: String.raw`\phi=\frac{180^\circ-\theta}{2}`,
         visual: { kind: "sequence", items: [
-          { title: "Measure θ", detail: "Angle at shared halide" },
-          { title: "Infer φ", detail: "Tilt of each neighbor", emphasis: true },
+          { title: "Measure θ", glyph: "measure" },
+          { title: "Infer φ", glyph: "lattice", emphasis: true },
         ] },
       },
       {
@@ -220,8 +218,8 @@ export const papers: readonly DemoPaper[] = [
         description: "The calculation assumes idealized zero-temperature layers. Finite-temperature motion and defects are outside the modeled result.",
         evidence: "The zero-temperature result is specific to the modeled structure and does not account for thermal motion or defects.",
         visual: { kind: "comparison", items: [
-          { title: "Modeled", detail: "Ideal crystal at zero temperature", emphasis: true },
-          { title: "Open question", detail: "Tilt pattern in a real film" },
+          { title: "Modeled", glyph: "layers", emphasis: true },
+          { title: "Open question", glyph: "lattice" },
         ] },
       },
     ]),

@@ -19,7 +19,7 @@ from .arxiv import GROUPS, Arxiv, parse_id
 from .evidence import acquire
 from .fixtures import offline_papers
 from .storage import ArchiveStore
-from .storyboard import GeminiStoryboard, StoryboardError, add_abstract_limit
+from .storyboard import FORMAT_VERSION, GeminiStoryboard, StoryboardError, add_abstract_limit
 
 
 def bounded(lower: int, upper: int):
@@ -86,11 +86,11 @@ def process_queue(client, archive, generator, budget):
             if paper:
                 canonical = paper.arxiv_id
                 archive.index(paper)
-                cached = archive.revision(paper.arxiv_id, paper.version)
+                cached = archive.revision(paper.arxiv_id, paper.version, FORMAT_VERSION)
                 if not cached:
                     summary = generate(client, paper, generator)
                     archive.save(paper, summary, generator().model)
-                    cached = archive.revision(paper.arxiv_id, paper.version)
+                    cached = archive.revision(paper.arxiv_id, paper.version, FORMAT_VERSION)
                 if not cached:
                     raise RuntimeError("Draft write could not be confirmed.")
                 state = "ready" if cached["reviewed_at"] else "review"
@@ -135,7 +135,8 @@ def execute(args):
         nonlocal model_client
         if model_client is None:
             model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
-            model_client = GeminiStoryboard(required("GEMINI_API_KEY"), model)
+            art_model = "" if args.dry_run else os.getenv("GEMINI_ART_MODEL", "").strip()
+            model_client = GeminiStoryboard(required("GEMINI_API_KEY"), model, art_model)
         return model_client
 
     if args.process_queue:
@@ -163,7 +164,7 @@ def execute(args):
             seen.add(paper.arxiv_id)
             if archive:
                 counts["indexed"] += int(archive.index(paper))
-                if archive.revision(paper.arxiv_id, paper.version):
+                if archive.revision(paper.arxiv_id, paper.version, FORMAT_VERSION):
                     counts["cached"] += 1
                     continue
             attempts += 1

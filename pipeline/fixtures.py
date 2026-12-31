@@ -42,7 +42,7 @@ def slide(role, heading, caption, description, evidence_ids, template, *, items=
     result = {"role": role, "heading": heading, "caption": caption, "description": description,
               "evidenceIds": evidence_ids, "template": template}
     if items:
-        result["items"] = [{"title": title, "detail": detail} for title, detail in items]
+        result["items"] = [{"title": title} for title, _ in items]
     if graphic_ids:
         result["graphicEvidenceIds"] = graphic_ids
     return result
@@ -57,7 +57,7 @@ def drafts():
     method = next(item["id"] for item in inventory.evidence if item["kind"] == "method")
     finding = next(item["id"] for item in inventory.evidence if item["kind"] == "finding")
     limit = next(item["id"] for item in inventory.evidence if item["kind"] == "limit")
-    experiment_draft = {"slides": [
+    experiment_draft = {"cover": {"motif": "measure", "subject": "Two insulated calibration sensors in a chamber"}, "slides": [
         slide("finding", "Insulation slows the sensor response", "Compare the same endpoint in the chamber.",
               "The baseline attained the endpoint sooner than the insulated sensor.", [finding, *measures],
               "chart", graphic_ids=measures),
@@ -100,7 +100,8 @@ def drafts():
         find_id = next(record["id"] for record in source.evidence if record["kind"] in ("finding", "theorem"))
         method_id = next(record["id"] for record in source.evidence if record["kind"] == "method")
         limit_id = next(record["id"] for record in source.evidence if record["kind"] in ("limit", "assumption"))
-        yield item, source, {"slides": [
+        motif = {"Math": "interval", "Physics": "nodes", "Astronomy": "orbit"}[item.field]
+        yield item, source, {"cover": {"motif": motif, "subject": item.title}, "slides": [
             slide("finding", hook, summary, summary, [find_id], "comparison", items=method_items),
             slide("method", "Follow the comparison", method_items[0][1], method_items[1][1],
                   [method_id], "sequence", items=method_items),

@@ -32,10 +32,17 @@ export type Evidence = {
   measurement?: Measurement;
 };
 
-export type VisualItem = { title: string; detail?: string; emphasis?: boolean };
-export type Scene = "quantum-chain" | "transit" | "transit-weights" | "perovskite";
+export type GraphicGlyph = "orbit" | "wave" | "lattice" | "interval" | "nodes" | "measure" | "layers" | "signal";
+export type CoverArt = {
+  motif: GraphicGlyph;
+  demo?: "astronomy" | "mathematics" | "materials" | "physics";
+  image?: string;
+};
+export type VisualItem = { title: string; detail?: string; emphasis?: boolean; glyph?: GraphicGlyph };
+export type Scene = "quantum-chain" | "transit" | "transit-weights" | "transit-method" | "transit-limits" | "perovskite";
 export type Visual =
   | { kind: "sequence" | "comparison"; items: readonly VisualItem[] }
+  | { kind: "branch"; center: VisualItem; direction: "in" | "out"; items: readonly VisualItem[] }
   | { kind: "schematic"; scene: Scene }
   | { kind: "number-line"; start: number; end: number; intervals: readonly { start: number; end: number; label: string }[] }
   | { kind: "chart"; evidenceIds: readonly string[] }
@@ -48,11 +55,12 @@ export type Slide = {
   description: string;
   evidenceIds: readonly string[];
   visual: Visual;
+  art?: CoverArt;
   latex?: string;
 };
 
 export type VisualSummary = {
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   paperVersion: string;
   sourceScope: SourceScope;
   sourceRefs: readonly SourceRef[];

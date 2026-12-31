@@ -158,27 +158,28 @@ def article_inventory(body: bytes, paper: Paper) -> Inventory | None:
     for table in article.find_all("table")[:12]:
         parse_table(table, document, result)
 
-    # A figure must have both an explicit permissive license and a same-version arXiv asset.
+    # A short caption can ground a qualitative redraw even when no reusable image is available.
     license_links = doc.select("a[rel~=license], .ltx_role_license a")
     license_url = next((link["href"] for link in license_links if link.get("href") and CC_LICENSE.fullmatch(link["href"])), None)
     if license_url:
         license_url = "https://" + license_url.split("://", 1)[1]
-        for figure in article.find_all("figure")[:12]:
-            caption = figure.find("figcaption")
-            image = figure.find("img")
-            text = clean(caption.get_text(" ", strip=True)) if caption else ""
-            if not 15 <= len(text) <= 250 or len(text.split()) > 25 or not image or not figure.get("id") or ATTRIBUTION_WARNING.search(text):
-                continue
-            url = urljoin(document + "/", image.get("src", ""))
-            address = urlsplit(url)
-            if (not is_arxiv_url(url) or address.netloc != "arxiv.org" or address.query or address.fragment
-                    or not address.path.startswith(f"/html/{paper.version_id}/")
-                    or not re.search(r"\.(?:png|jpe?g|webp|gif)$", address.path, re.I)):
-                continue
-            figure_url = locator(figure, document)
-            item = result.add("Figure · " + (figure.get("id") or "source panel"), figure_url, "evidence", text)
-            if item:
-                result.figures[item] = {"imageUrl": url, "alt": text[:220], "credit": f"{paper.authors[0]} et al. · {license_url}"}
+    for figure in article.find_all("figure")[:8]:
+        caption = figure.find("figcaption")
+        text = clean(caption.get_text(" ", strip=True)) if caption else ""
+        if not 15 <= len(text) <= 250 or len(text.split()) > 25 or not figure.get("id"):
+            continue
+        figure_url = locator(figure, document)
+        item = result.add("Figure · " + figure["id"], figure_url, "evidence", text)
+        image = figure.find("img")
+        if not (item and license_url and image and not ATTRIBUTION_WARNING.search(text)):
+            continue
+        url = urljoin(document + "/", image.get("src", ""))
+        address = urlsplit(url)
+        if (not is_arxiv_url(url) or address.netloc != "arxiv.org" or address.query or address.fragment
+                or not address.path.startswith(f"/html/{paper.version_id}/")
+                or not re.search(r"\.(?:png|jpe?g|webp|gif)$", address.path, re.I)):
+            continue
+        result.figures[item] = {"imageUrl": url, "alt": text[:220], "credit": f"{paper.authors[0]} et al. · {license_url}"}
 
     def priority(item):
         label = item[0].lower()

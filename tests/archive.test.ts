@@ -9,7 +9,12 @@ const db = new PGlite();
 
 beforeAll(async () => {
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
-  await db.exec(await readFile(new URL("../supabase/visual_archive.sql", import.meta.url), "utf8"));
+  const schema = await readFile(new URL("../supabase/visual_archive.sql", import.meta.url), "utf8");
+  // Start with the original behavior, then exercise the same migration existing archives use.
+  await db.exec(schema.replace("check (format_version in (1, 2))", "check (format_version = 1)")
+    .replace("and r.reviewed_at is not null", "and r.format_version = 1 and r.reviewed_at is not null")
+    .replace(", r.format_version desc nulls last", ""));
+  await db.exec(await readFile(new URL("../supabase/visual_archive_v2.sql", import.meta.url), "utf8"));
 }, 15000);
 
 afterAll(async () => { await db.close(); });
@@ -19,6 +24,12 @@ describe("live archive", () => {
   it("validates shared Python JSON evidence and fails closed on fabricated comparisons", () => {
     const original = parseArchivePaper(fixture);
     expect(original.summary?.slides[0].visual.kind).toBe("chart");
+    expect(original.summary?.slides[0].art).toEqual({ motif: "measure" });
+    const old = { ...fixture.summary, formatVersion: 1, slides: fixture.summary.slides.map((slide) => ({ ...slide, art: undefined })) };
+    expect(isVisualSummary(old, fixture.arxiv_version_id)).toBe(true);
+    const misplaced = { ...fixture.summary, slides: fixture.summary.slides.map((slide, index) =>
+      index === 1 ? { ...slide, art: fixture.summary.slides[0].art } : slide) };
+    expect(isVisualSummary(misplaced, fixture.arxiv_version_id)).toBe(false);
     const summary = structuredClone(fixture.summary);
     const changed = summary.evidence.find((entry) => entry.measurement?.label === "Insulated");
     if (!changed?.measurement) throw new Error("Missing chart evidence.");
@@ -40,7 +51,7 @@ describe("live archive", () => {
     };
     for (const version of [1, 2]) {
       await insertPaper(version);
-      await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model) values ($1,$2,1,$3,'fixture')",
+      await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model) values ($1,$2,2,$3,'fixture')",
         [fixture.arxiv_id, version, { ...fixture.summary, paperVersion: `${fixture.arxiv_id}v${version}` }]);
     }
     await db.exec("set role anon");
@@ -62,6 +73,23 @@ describe("live archive", () => {
       .toEqual([{ arxiv_version_id: "2607.00001v2" }]);
     await db.exec("reset role");
   }, 15000);
+
+  it("keeps an approved version-one graphic visible until its redesigned cover is reviewed", async () => {
+    const versionId = `${fixture.arxiv_id}v2`;
+    const legacy = {
+      ...fixture.summary, paperVersion: versionId, formatVersion: 1,
+      slides: fixture.summary.slides.map((slide) => ({ ...slide, art: undefined })),
+    };
+    await db.exec("set role service_role");
+    await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model,reviewed_at) values ($1,2,1,$2,'legacy',now())",
+      [fixture.arxiv_id, legacy]);
+    await db.exec("update public.lattice_visual_revisions set reviewed_at=null where version=2 and format_version=2; set role anon;");
+    const readVersion = async () => (await db.query("select summary->>'formatVersion' as format from public.lattice_archive")).rows;
+    expect(await readVersion()).toEqual([{ format: "1" }]);
+    await db.exec("set role service_role; update public.lattice_visual_revisions set reviewed_at=now() where version=2 and format_version=2; set role anon;");
+    expect(await readVersion()).toEqual([{ format: "2" }]);
+    await db.exec("reset role");
+  });
 
   it("passes only public credentials and bounded query parameters to the configured endpoint", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");

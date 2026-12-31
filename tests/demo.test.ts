@@ -21,6 +21,8 @@ describe("fictional visual demo fixtures", () => {
       expect(paperById(paper.id)).toBe(paper);
       expect(paperPath(paper.id)).toBe(`/paper/${paper.id}`);
       expect(isVisualSummary(paper.summary, paper.id, true)).toBe(true);
+      expect(paper.summary.slides[0].art?.demo).toBeTruthy();
+      expect(paper.summary.slides.slice(1).every((slide) => !slide.art)).toBe(true);
       expect(paper.summary.slides.map((slide) => slide.role)).toEqual(["finding", "method", "evidence", "limits"]);
       for (const slide of paper.summary.slides) {
         if (slide.latex) {
