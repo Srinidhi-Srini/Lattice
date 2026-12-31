@@ -1,0 +1,146 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const mathTitle = "Sumset growth for separated arithmetic blocks";
+const physicsTitle = "Noise-stabilized edge modes in a driven quantum chain";
+const mathId = "demo-sparse-sumsets";
+const physicsId = "demo-quantum-edge-modes";
+
+test("finds and filters the complete demo collection", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.goto("/");
+  await expect(page.getByText("Demo data")).toBeVisible();
+  const grid = page.locator(".paper-grid");
+  await expect(grid.getByRole("article")).toHaveCount(4);
+
+  const search = page.getByRole("searchbox", { name: "Search papers" });
+  await search.pressSequentially("QUILLMERE");
+  await expect(search).toHaveValue("QUILLMERE");
+  await expect(grid.getByRole("article")).toHaveCount(1);
+  await expect(grid.getByRole("heading", { name: mathTitle })).toBeVisible();
+  await page.getByRole("button", { name: "Physics" }).click();
+  await expect(page.getByRole("heading", { name: "No matching papers" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(grid.getByRole("article")).toHaveCount(4);
+  await search.fill("astro-ph.EP");
+  await expect(grid.getByRole("article")).toHaveCount(1);
+  await expect(grid.getByText("Demo · Abstract only")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(grid.getByRole("article")).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+  expect(errors).toEqual([]);
+});
+
+test("operates independent carousels with dots, arrows, and keyboard", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const first = page.getByRole("article", { name: physicsTitle });
+  const math = page.getByRole("article", { name: mathTitle });
+
+  await expect(first.getByRole("button", { name: "Previous slide" })).toBeDisabled();
+  await first.getByRole("button", { name: "Next slide" }).click();
+  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
+  await expect(math.getByText("Slide 1 / 7")).toBeVisible();
+
+  await math.getByRole("button", { name: "Go to slide 5" }).click();
+  await expect(math.locator(".slide[aria-hidden=false] .katex")).toBeVisible();
+  await expect(math.getByRole("heading", { name: "An exact count" })).toBeVisible();
+  const carousel = math.getByRole("group", { name: "Slide viewport" });
+  await carousel.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(math.getByText("Slide 6 / 7")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(math.getByRole("button", { name: "Next slide" })).toBeDisabled();
+  await expect(carousel).toBeFocused();
+
+  const search = page.getByRole("searchbox");
+  await search.focus();
+  await search.press("ArrowLeft");
+  await expect(math.getByText("Slide 7 / 7")).toBeVisible();
+});
+
+test("preserves bookmarks and filter state across routes and reloads", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("lattice-bookmarks:v1")) localStorage.setItem("lattice-bookmarks:v1", "bad json");
+  });
+  await page.goto("/?field=Math");
+  await expect(page.getByRole("article")).toHaveCount(1);
+  const card = page.getByRole("article", { name: mathTitle });
+  await card.getByRole("button", { name: "Bookmark paper" }).click();
+  await expect(card.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Saved 1/ })).toBeVisible();
+  await card.getByRole("link", { name: mathTitle }).click();
+  await expect(page).toHaveURL(new RegExp(`/paper/${mathId}\\?`));
+  await expect(page.getByRole("heading", { level: 1, name: mathTitle })).toBeVisible();
+  await page.getByRole("link", { name: "Back to feed" }).click();
+  await expect(page).toHaveURL(/\?field=Math$/);
+  await page.getByRole("link", { name: /Saved 1/ }).click();
+  await expect(page.getByRole("heading", { name: "Saved papers" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("article", { name: mathTitle })).toBeVisible();
+  await page.getByRole("button", { name: "Remove bookmark" }).click();
+  await expect(page.getByRole("heading", { name: "No saved papers yet" })).toBeVisible();
+});
+
+test("renders a shareable paper, reports clipboard results, and handles invalid links", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  const path = `/paper/${physicsId}`;
+  await page.goto(path);
+  await expect(page).toHaveTitle(`${physicsTitle} · Lattice`);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", physicsTitle);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", page.url());
+  await expect(page.getByText("This paper and its authors are fictional.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Copy paper link" }).click();
+  await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toEqual(page.url());
+
+  const missing = await page.goto("/paper/not-a-demo-id");
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+
+  await page.goto(`${path}?from=https://example.org/`);
+  await expect(page.getByRole("link", { name: "Back to feed" })).toHaveAttribute("href", "/");
+  await page.getByRole("link", { name: "Account options" }).click();
+  await expect(page.getByRole("heading", { name: "Accounts are unavailable in this demo" })).toBeVisible();
+});
+
+test("passes automated accessibility checks on the feed", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("article")).toHaveCount(4);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(violations).toEqual([]);
+});
+
+test("supports native touch swipes and vertical scrolling", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "mobile", "The mobile project emulates a touch display");
+  await page.goto("/");
+  const first = page.getByRole("article", { name: physicsTitle });
+  const viewport = first.locator(".slide-viewport");
+  await viewport.scrollIntoViewIfNeeded();
+  const bounds = await viewport.boundingBox();
+  if (!bounds) throw new Error("Missing carousel bounds");
+
+  const touch = await context.newCDPSession(page);
+  const x = Math.round(bounds.x + bounds.width * 0.84);
+  const y = Math.round(bounds.y + Math.min(bounds.height * 0.33, 100));
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 8; step++) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(x - bounds.width * 0.68 * step / 8), y }] });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
+
+  const before = await page.evaluate(() => window.scrollY);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let step = 1; step <= 9; step++) {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 18 }] });
+  }
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
+  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
+});
