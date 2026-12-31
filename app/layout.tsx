@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Lattice", template: "%s · Lattice" },
-  description: "Explore four fictional seven-slide research summaries across physics, math, astronomy, and materials science.",
+  description: "Explore visual research explainers across physics, math, astronomy, and materials science.",
   applicationName: "Lattice",
   manifest: "/manifest.json",
   icons: { icon: "/favicon.png", apple: "/icons/lattice-192.png" },

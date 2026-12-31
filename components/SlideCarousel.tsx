@@ -1,26 +1,39 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Slides } from "@/lib/types";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import type { VisualSummary } from "@/lib/types";
+import { VisualExplainer } from "./VisualExplainer";
 import { MathBlock } from "./MathBlock";
 
 const slideLabels = {
-  hook: "Research question",
+  finding: "Key finding",
   context: "Context",
-  idea: "Central idea",
-  method: "Method",
-  theorem: "Theorem",
+  method: "How it works",
   evidence: "Evidence",
-  result: "Result",
-  takeaway: "Takeaway",
+  limits: "Limits",
 };
 
-export function SlideCarousel({ slides, title }: { slides: Slides; title: string }) {
+export function SlideCarousel({ summary, title, detail = false }: { summary: VisualSummary; title: string; detail?: boolean }) {
+  const { slides, evidence, sourceRefs, sourceScope } = summary;
   const [current, setCurrent] = useState(0);
+  const [dialogKind, setDialogKind] = useState<"source" | "graphic">("source");
+  const [zoom, setZoom] = useState(1);
   const activeIndex = useRef(0);
   const viewport = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useId();
   const count = slides.length;
+  const selected = slides[current];
+  const cited = evidence.filter((entry) => selected.evidenceIds.includes(entry.id));
+  const illustrative = sourceScope.startsWith("demo-");
+  const abstractOnly = sourceScope === "abstract" || sourceScope === "demo-abstract";
+
+  function openDialog(kind: "source" | "graphic") {
+    setDialogKind(kind);
+    setZoom(1);
+    dialog.current?.showModal();
+  }
 
   function syncCurrent() {
     const element = viewport.current;
@@ -55,6 +68,7 @@ export function SlideCarousel({ slides, title }: { slides: Slides; title: string
   }, []);
 
   function handleKeys(event: KeyboardEvent<HTMLElement>) {
+    if (dialog.current?.open) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 
@@ -70,13 +84,23 @@ export function SlideCarousel({ slides, title }: { slides: Slides; title: string
         {slides.map((slide, index) => (
           <div key={slide.heading} className="slide" role="group" aria-roledescription="slide"
             aria-label={`${index + 1} of ${count}`} aria-hidden={index !== current}>
-            <span className="slide-label">{slideLabels[slide.type]}</span>
+            <div className="slide-kicker">
+              <span className="slide-label">{slideLabels[slide.role]}</span>
+              {abstractOnly && <span className="abstract-scope">Abstract only</span>}
+            </div>
             <h3>{slide.heading}</h3>
-            <p>{slide.body}</p>
+            <VisualExplainer slide={slide} evidence={evidence} illustrative={illustrative} />
             {slide.latex && <MathBlock latex={slide.latex} active={index === current} />}
-            <span className="slide-source"><FileText size={13} aria-hidden />{slide.sourceLabel}</span>
           </div>
         ))}
+      </div>
+      <div className="visual-tools">
+        <button className="card-action" type="button" onClick={() => openDialog("source")}>
+          <FileText size={15} aria-hidden /> View source
+        </button>
+        {detail && <button className="card-action" type="button" onClick={() => openDialog("graphic")}>
+          <Maximize2 size={15} aria-hidden /> Enlarge graphic
+        </button>}
       </div>
       <div className="slide-controls">
         <button type="button" className="arrow-control" aria-label="Previous slide"
@@ -95,6 +119,45 @@ export function SlideCarousel({ slides, title }: { slides: Slides; title: string
         <button type="button" className="arrow-control" aria-label="Next slide"
           onClick={() => goTo(current + 1)} disabled={current === count - 1}><ChevronRight size={18} aria-hidden /></button>
       </div>
+      <dialog ref={dialog} className="visual-dialog" aria-labelledby={dialogTitle}
+        onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <div className="visual-dialog-inner">
+          <div className="visual-dialog-header">
+            <h3 id={dialogTitle}>{dialogKind === "source" ? "Source evidence" : selected.heading}</h3>
+            <button type="button" className="card-action" aria-label="Close" onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button>
+          </div>
+          {dialogKind === "graphic"
+            ? <>
+                <div className="graphic-zoom" role="group" aria-label="Graphic zoom">
+                  <button type="button" className="card-action" aria-label="Zoom out"
+                    disabled={zoom === 1} onClick={() => setZoom((value) => value - 0.5)}><ZoomOut size={17} aria-hidden /></button>
+                  <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
+                  <button type="button" className="card-action" aria-label="Zoom in"
+                    disabled={zoom === 2} onClick={() => setZoom((value) => value + 0.5)}><ZoomIn size={17} aria-hidden /></button>
+                </div>
+                <div className="graphic-pan" role="group" aria-label="Enlarged graphic" tabIndex={zoom > 1 ? 0 : undefined}>
+                  <div style={{ width: `${zoom * 100}%` }}>
+                    <div style={{ width: `${100 / zoom}%`, zoom }}>
+                      <VisualExplainer slide={selected} evidence={evidence} illustrative={illustrative} />
+                    </div>
+                  </div>
+                </div>
+              </>
+            : <ul className="source-list">
+                {cited.map((entry) => {
+                  const source = sourceRefs.find((reference) => reference.id === entry.sourceRefId);
+                  return (
+                    <li key={entry.id}>
+                      <p>{entry.claim}</p>
+                      {source?.url
+                        ? <a href={source.url} target="_blank" rel="noreferrer noopener">{source.label} <ExternalLink size={14} aria-hidden /></a>
+                        : <span>{source?.label}</span>}
+                    </li>
+                  );
+                })}
+              </ul>}
+        </div>
+      </dialog>
     </section>
   );
 }

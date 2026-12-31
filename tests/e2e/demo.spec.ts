@@ -43,16 +43,14 @@ test("operates independent carousels with dots, arrows, and keyboard", async ({ 
 
   await expect(first.getByRole("button", { name: "Previous slide" })).toBeDisabled();
   await first.getByRole("button", { name: "Next slide" }).click();
-  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
-  await expect(math.getByText("Slide 1 / 7")).toBeVisible();
+  await expect(first.getByText("Slide 2 / 4")).toBeVisible();
+  await expect(math.getByText("Slide 1 / 4")).toBeVisible();
 
-  await math.getByRole("button", { name: "Go to slide 5" }).click();
+  await math.getByRole("button", { name: "Go to slide 3" }).click();
   await expect(math.locator(".slide[aria-hidden=false] .katex")).toBeVisible();
   await expect(math.getByRole("heading", { name: "An exact count" })).toBeVisible();
   const carousel = math.getByRole("group", { name: "Slide viewport" });
   await carousel.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(math.getByText("Slide 6 / 7")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(math.getByRole("button", { name: "Next slide" })).toBeDisabled();
   await expect(carousel).toBeFocused();
@@ -60,7 +58,7 @@ test("operates independent carousels with dots, arrows, and keyboard", async ({ 
   const search = page.getByRole("searchbox");
   await search.focus();
   await search.press("ArrowLeft");
-  await expect(math.getByText("Slide 7 / 7")).toBeVisible();
+  await expect(math.getByText("Slide 4 / 4")).toBeVisible();
 });
 
 test("preserves bookmarks and filter state across routes and reloads", async ({ page }) => {
@@ -133,7 +131,7 @@ test("supports native touch swipes and vertical scrolling", async ({ page, conte
     await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(x - bounds.width * 0.68 * step / 8), y }] });
   }
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
+  await expect(first.getByText("Slide 2 / 4")).toBeVisible();
 
   const before = await page.evaluate(() => window.scrollY);
   await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
@@ -142,5 +140,28 @@ test("supports native touch swipes and vertical scrolling", async ({ page, conte
   }
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before);
-  await expect(first.getByText("Slide 2 / 7")).toBeVisible();
+  await expect(first.getByText("Slide 2 / 4")).toBeVisible();
+});
+
+test("leads with a graphic and exposes the linked demo evidence and enlarged view", async ({ page }) => {
+  await page.goto("/");
+  const first = page.getByRole("article", { name: physicsTitle });
+  await expect(first.getByRole("heading", { name: "Interior dephasing slows edge leakage" })).toBeVisible();
+  await expect(first.locator(".quantum-sites")).toHaveCount(2);
+  await first.getByRole("button", { name: "View source" }).click();
+  const dialog = page.getByRole("dialog", { name: "Source evidence" });
+  await expect(dialog.getByText("Demo results")).toBeVisible();
+  await expect(dialog.getByText(/timing errors alone/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(first.getByRole("button", { name: "View source" })).toBeFocused();
+
+  await page.goto(`/paper/${mathId}`);
+  await page.getByRole("button", { name: "Enlarge graphic" }).click();
+  const enlarged = page.getByRole("dialog", { name: "Each separated pair adds a full interval" });
+  await expect(enlarged.locator(".number-line-band")).toHaveCount(3);
+  await enlarged.getByRole("button", { name: "Zoom in" }).click();
+  await expect(enlarged.getByLabel("Zoom level")).toHaveText("150%");
+  await enlarged.getByRole("button", { name: "Close" }).click();
+  await expect(enlarged).not.toBeVisible();
 });

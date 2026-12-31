@@ -1,40 +1,40 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
+import { decodePaperId } from "../lib/arxiv";
 import { parseBookmarks } from "../lib/bookmarks";
 import { feedUrl, filterPapers, paperById, paperPath, parseField } from "../lib/data";
 import { validMath } from "../lib/math";
 import { papers } from "../lib/mockData";
-import { fields } from "../lib/types";
+import { demoFields } from "../lib/types";
+import { isVisualSummary } from "../lib/visualValidation";
 
-describe("fictional demo fixtures", () => {
-  it("contains exactly one distinct demo paper per field with seven focused slides", () => {
+describe("fictional visual demo fixtures", () => {
+  it("preserves one distinct record per demo discipline and validates every visual storyboard", () => {
     expect(papers).toHaveLength(4);
-    expect(new Set(papers.map((paper) => paper.field))).toEqual(new Set(fields));
+    expect(new Set(papers.map((paper) => paper.field))).toEqual(new Set(demoFields));
     expect(new Set(papers.map((paper) => paper.id)).size).toBe(4);
-    expect(papers.some((paper) => paper.source === "demo-abstract")).toBe(true);
+    expect(new Set(papers.map((paper) => paper.summary.slides[0].visual.kind))).toEqual(new Set(["schematic", "number-line"]));
+    expect(papers.some((paper) => paper.summary.sourceScope === "demo-abstract")).toBe(true);
 
     for (const paper of papers) {
       expect(paper.id).toMatch(/^demo-[a-z-]+$/);
       expect(paperById(paper.id)).toBe(paper);
       expect(paperPath(paper.id)).toBe(`/paper/${paper.id}`);
-      expect(paper.slides.map((slide) => slide.type)).toEqual(
-        ["hook", "context", "idea", "method", expect.stringMatching(/^(theorem|evidence)$/), "result", "takeaway"],
-      );
-      expect(paper.slides.some((slide) => slide.latex)).toBe(true);
-
-      for (const slide of paper.slides) {
-        expect(slide.heading.trim()).not.toBe("");
-        expect(slide.body.trim()).not.toBe("");
-        expect(slide.heading.trim().split(/\s+/).length).toBeLessThanOrEqual(8);
-        expect(slide.body.trim().split(/\s+/).length).toBeLessThanOrEqual(55);
-        expect(slide.sourceLabel).toMatch(/^Demo /);
-        if (paper.source === "demo-abstract") expect(slide.sourceLabel).toBe("Demo abstract");
+      expect(isVisualSummary(paper.summary, paper.id, true)).toBe(true);
+      expect(paper.summary.slides.map((slide) => slide.role)).toEqual(["finding", "method", "evidence", "limits"]);
+      for (const slide of paper.summary.slides) {
         if (slide.latex) {
           expect(validMath(slide.latex)).toBe(true);
           expect(katex.renderToString(slide.latex, { trust: false, throwOnError: true })).toContain("class=\"katex\"");
         }
       }
     }
+  });
+
+  it("requires real references for all live storyboards and rejects unknown evidence IDs", () => {
+    const summary = structuredClone(papers[0].summary);
+    expect(isVisualSummary(summary, summary.paperVersion)).toBe(false);
+    expect(isVisualSummary({ ...summary, slides: [{ ...summary.slides[0], evidenceIds: ["unknown"] }, ...summary.slides.slice(1)] }, summary.paperVersion, true)).toBe(false);
   });
 
   it("rejects unsafe and delimiter-wrapped equations", () => {
@@ -55,18 +55,20 @@ describe("feed and local bookmarks", () => {
     expect(filterPapers(papers, "All", "  ")).toEqual(papers);
   });
 
-  it("encodes query state without permitting invalid discipline names", () => {
+  it("encodes query state and reversible legacy paper routes", () => {
     expect(feedUrl("/", "All", "")).toBe("/");
     expect(feedUrl("/saved", "Physics", "x & y")).toBe("/saved?field=Physics&q=x+%26+y");
     expect(parseField("Physics")).toBe("Physics");
     expect(parseField("unknown")).toBe("All");
+    expect(paperPath("hep-th/9901001")).toBe("/paper/hep-th~9901001");
+    expect(decodePaperId("hep-th~9901001")).toBe("hep-th/9901001");
   });
 
-  it("recovers from corrupt data and leaves only unique valid demo bookmarks", () => {
+  it("recovers corrupt data and keeps unique demo and live bookmarks", () => {
     expect(parseBookmarks(null)).toEqual([]);
     expect(parseBookmarks("{break")).toEqual([]);
     expect(parseBookmarks("{}")).toEqual([]);
-    expect(parseBookmarks(JSON.stringify([papers[0].id, 42, papers[0].id, "2401.11111", papers[1].id])))
-      .toEqual([papers[0].id, papers[1].id]);
+    expect(parseBookmarks(JSON.stringify([papers[0].id, 42, papers[0].id, "2401.11111", "broken", papers[1].id])))
+      .toEqual([papers[0].id, "2401.11111", papers[1].id]);
   });
 });

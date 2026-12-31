@@ -1,0 +1,459 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formatVersion",
+    "paperVersion",
+    "sourceScope",
+    "sourceRefs",
+    "evidence",
+    "slides"
+  ],
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "paperVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "sourceScope": {
+      "type": "string",
+      "enum": [
+        "demo-full-text",
+        "demo-abstract",
+        "html",
+        "pdf",
+        "abstract"
+      ]
+    },
+    "sourceRefs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/source"
+      },
+      "minItems": 1,
+      "maxItems": 48
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/evidence"
+      },
+      "minItems": 1,
+      "maxItems": 48
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/slide"
+      },
+      "minItems": 4,
+      "maxItems": 7
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 900
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value",
+        "unit",
+        "context"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 85
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 35
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "uncertainty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "uncertaintyLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 45
+        },
+        "sampleSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "baseline": {
+          "type": "boolean"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "claim",
+        "sourceRefId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "finding",
+            "method",
+            "assumption",
+            "theorem",
+            "evidence",
+            "limit",
+            "proposal"
+          ]
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "sourceRefId": {
+          "$ref": "#/definitions/id"
+        },
+        "measurement": {
+          "$ref": "#/definitions/measurement"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "emphasis": {
+          "type": "boolean"
+        }
+      }
+    },
+    "interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "end",
+        "label"
+      ],
+      "properties": {
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "text"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      }
+    },
+    "visual": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "items"
+          ],
+          "properties": {
+            "kind": {
+              "const": "sequence"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/item"
+              },
+              "minItems": 2,
+              "maxItems": 4
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "items"
+          ],
+          "properties": {
+            "kind": {
+              "const": "comparison"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/item"
+              },
+              "minItems": 2,
+              "maxItems": 3
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "scene"
+          ],
+          "properties": {
+            "kind": {
+              "const": "schematic"
+            },
+            "scene": {
+              "type": "string",
+              "enum": [
+                "quantum-chain",
+                "transit",
+                "transit-weights",
+                "perovskite"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "start",
+            "end",
+            "intervals"
+          ],
+          "properties": {
+            "kind": {
+              "const": "number-line"
+            },
+            "start": {
+              "type": "number"
+            },
+            "end": {
+              "type": "number"
+            },
+            "intervals": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/interval"
+              },
+              "minItems": 1,
+              "maxItems": 8
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "evidenceIds"
+          ],
+          "properties": {
+            "kind": {
+              "const": "chart"
+            },
+            "evidenceIds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/id"
+              },
+              "minItems": 2,
+              "maxItems": 6,
+              "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "sourceRefId",
+            "imageUrl",
+            "alt",
+            "credit"
+          ],
+          "properties": {
+            "kind": {
+              "const": "figure"
+            },
+            "sourceRefId": {
+              "$ref": "#/definitions/id"
+            },
+            "imageUrl": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 900
+            },
+            "alt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 220
+            },
+            "credit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 250
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/note"
+              },
+              "minItems": 1,
+              "maxItems": 4
+            }
+          }
+        }
+      ]
+    },
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "heading",
+        "caption",
+        "description",
+        "evidenceIds",
+        "visual"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "finding",
+            "context",
+            "method",
+            "evidence",
+            "limits"
+          ]
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 94
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 480
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "visual": {
+          "$ref": "#/definitions/visual"
+        },
+        "latex": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      }
+    }
+  }
+}

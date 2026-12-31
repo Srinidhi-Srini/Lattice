@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { isArxivId } from "./arxiv";
 import { paperById } from "./data";
 
 export const bookmarkKey = "lattice-bookmarks:v1";
@@ -15,7 +16,7 @@ export function parseBookmarks(value: string | null): readonly string[] {
   try {
     const ids: unknown = value === null ? [] : JSON.parse(value);
     if (!Array.isArray(ids)) return empty;
-    return [...new Set(ids.filter((id): id is string => typeof id === "string" && !!paperById(id)))];
+    return [...new Set(ids.filter((id): id is string => typeof id === "string" && (!!paperById(id) || isArxivId(id))))];
   } catch {
     return empty;
   }

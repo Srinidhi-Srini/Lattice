@@ -1,0 +1,177 @@
+{
+  "arxiv_id": "2607.00001",
+  "version": 1,
+  "arxiv_version_id": "2607.00001v1",
+  "group_name": "Physics",
+  "field": "Physics",
+  "primary_category": "physics.ins-det",
+  "categories": [
+    "physics.ins-det"
+  ],
+  "title": "An insulated fixture changes response time",
+  "authors": [
+    "F. Fixture"
+  ],
+  "abstract": "We report that timing measurements recover the inserted signal when individual observations have uneven precision. We compare an equally weighted fit and a precision weighted fit in a synthetic transit series. The recovered timing signals are larger in number under precision weighting in the simulated series. The study used simulated observations only and does not establish recovery from a real telescope.",
+  "published_at": "2026-07-01T00:00:00+00:00",
+  "updated_at": "2026-07-01T00:00:00+00:00",
+  "summary": {
+    "formatVersion": 1,
+    "paperVersion": "2607.00001v1",
+    "sourceScope": "html",
+    "sourceRefs": [
+      {
+        "id": "s-1",
+        "label": "Table · Same chamber and endpoint, mean time with SD",
+        "url": "https://arxiv.org/html/2607.00001v1#T1"
+      },
+      {
+        "id": "s-2",
+        "label": "Method",
+        "url": "https://arxiv.org/html/2607.00001v1#method"
+      },
+      {
+        "id": "s-3",
+        "label": "Results",
+        "url": "https://arxiv.org/html/2607.00001v1#results"
+      },
+      {
+        "id": "s-4",
+        "label": "Limitations",
+        "url": "https://arxiv.org/html/2607.00001v1#limits"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "e-1",
+        "kind": "evidence",
+        "claim": "Baseline: 12 ± 2 s in Same chamber and endpoint, mean time with SD · Time.",
+        "sourceRefId": "s-1",
+        "measurement": {
+          "label": "Baseline",
+          "value": 12.0,
+          "unit": "s",
+          "context": "Same chamber and endpoint, mean time with SD · Time",
+          "uncertainty": 2.0,
+          "uncertaintyLabel": "SD",
+          "sampleSize": 10,
+          "baseline": true
+        }
+      },
+      {
+        "id": "e-2",
+        "kind": "evidence",
+        "claim": "Insulated: 18 ± 3 s in Same chamber and endpoint, mean time with SD · Time.",
+        "sourceRefId": "s-1",
+        "measurement": {
+          "label": "Insulated",
+          "value": 18.0,
+          "unit": "s",
+          "context": "Same chamber and endpoint, mean time with SD · Time",
+          "uncertainty": 3.0,
+          "uncertaintyLabel": "SD",
+          "sampleSize": 10
+        }
+      },
+      {
+        "id": "e-3",
+        "kind": "method",
+        "claim": "We compare an insulated sensor with a baseline sensor and keep both in the same temperature chamber.",
+        "sourceRefId": "s-2"
+      },
+      {
+        "id": "e-5",
+        "kind": "finding",
+        "claim": "Insulation lengthened the time required to reach the same calibration endpoint in the chamber.",
+        "sourceRefId": "s-3"
+      },
+      {
+        "id": "e-6",
+        "kind": "limit",
+        "claim": "The chamber temperature was fixed, so performance outdoors remains untested in this experiment.",
+        "sourceRefId": "s-4"
+      }
+    ],
+    "slides": [
+      {
+        "role": "finding",
+        "heading": "Insulation slows the sensor response",
+        "caption": "Compare the same endpoint in the chamber.",
+        "description": "The baseline attained the endpoint sooner than the insulated sensor.",
+        "evidenceIds": [
+          "e-5",
+          "e-1",
+          "e-2"
+        ],
+        "visual": {
+          "kind": "chart",
+          "evidenceIds": [
+            "e-1",
+            "e-2"
+          ]
+        }
+      },
+      {
+        "role": "method",
+        "heading": "Match the chamber conditions",
+        "caption": "Compare calibration under the same conditions.",
+        "description": "Calibrate both sensors and compare their response times.",
+        "evidenceIds": [
+          "e-3"
+        ],
+        "visual": {
+          "kind": "sequence",
+          "items": [
+            {
+              "title": "Calibrate",
+              "detail": "Match the instruments"
+            },
+            {
+              "title": "Measure",
+              "detail": "Use the same endpoint"
+            }
+          ]
+        }
+      },
+      {
+        "role": "evidence",
+        "heading": "The reported endpoint takes longer",
+        "caption": "The chart includes the reported variation.",
+        "description": "Both groups used the same endpoint and chamber.",
+        "evidenceIds": [
+          "e-1",
+          "e-2"
+        ],
+        "visual": {
+          "kind": "chart",
+          "evidenceIds": [
+            "e-1",
+            "e-2"
+          ]
+        }
+      },
+      {
+        "role": "limits",
+        "heading": "The chamber stays at one temperature",
+        "caption": "Outdoor performance remains open.",
+        "description": "The comparison covers the chamber and leaves outdoor conditions untested.",
+        "evidenceIds": [
+          "e-6"
+        ],
+        "visual": {
+          "kind": "comparison",
+          "items": [
+            {
+              "title": "Tested",
+              "detail": "Temperature chamber"
+            },
+            {
+              "title": "Open",
+              "detail": "Outdoor performance"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

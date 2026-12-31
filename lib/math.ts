@@ -1,7 +1,8 @@
-const allowedCommands = new Set(["frac", "langle", "lvert", "operatorname", "rangle", "rvert", "left", "right", "mathrm", "rho", "sigma", "phi", "theta", "circ"]);
+import commands from "../shared/katex-commands.json";
+
+const allowedCommands = new Set(commands);
 
 export function validMath(value: string): boolean {
-  if (!value.trim() || value.length > 500 || /[$<>%]/.test(value)) return false;
-  const commands = value.matchAll(/\\([a-zA-Z]+|.)/g);
-  return [...commands].every(([, name]) => name === "!" || allowedCommands.has(name));
+  if (!value.trim() || value.length > 500 || value.endsWith("\\") || /[$<>%]/.test(value)) return false;
+  return [...value.matchAll(/\\([a-zA-Z]+|.)/g)].every(([, name]) => allowedCommands.has(name));
 }

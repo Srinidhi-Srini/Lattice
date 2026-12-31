@@ -1,15 +1,26 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { DemoBadge } from "@/components/Feed";
+import { archiveMode, browseArchive } from "@/lib/archive";
+import { decodePaperId, isArxivId } from "@/lib/arxiv";
+import { isArchivePaper } from "@/lib/types";
+import { DemoBadge, LiveBadge } from "@/components/Feed";
 import { Header } from "@/components/Header";
 import { PaperCard } from "@/components/PaperCard";
 import { feedUrl, paperById, paperPath, parseField } from "@/lib/data";
 import { siteOrigin } from "@/lib/site";
 
 type Props = PageProps<"/paper/[id]">;
+
+const lookupPaper = cache(async (segment: string) => {
+  const id = decodePaperId(segment);
+  const demo = paperById(id);
+  if (demo || !isArxivId(id) || archiveMode() !== "live") return demo;
+  return (await browseArchive({ ids: [id] })).papers[0];
+});
 
 function safeReturn(value: string | string[] | undefined) {
   if (typeof value !== "string") return "/";
@@ -22,7 +33,7 @@ function safeReturn(value: string | string[] | undefined) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const paper = paperById((await params).id);
+  const paper = await lookupPaper((await params).id);
   if (!paper) return { title: "Paper unavailable" };
 
   const request = await headers();
@@ -30,7 +41,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const protocol = request.get("x-forwarded-proto") === "https" ? "https" : "http";
   const origin = siteOrigin(host ? `${protocol}://${host}` : undefined);
   const url = origin ? new URL(paperPath(paper.id), origin).href : undefined;
-  const description = `Fictional demo paper. ${paper.slides[0].body}`;
+  const description = isArchivePaper(paper)
+    ? paper.summary?.slides[0].caption ?? paper.abstract.slice(0, 250)
+    : `Fictional demo paper. ${paper.summary.slides[0].caption}`;
 
   return {
     title: paper.title,
@@ -41,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PaperPage({ params, searchParams }: Props) {
-  const paper = paperById((await params).id);
+  const paper = await lookupPaper((await params).id);
   if (!paper) notFound();
 
   const back = safeReturn((await searchParams).from);
@@ -54,10 +67,10 @@ export default async function PaperPage({ params, searchParams }: Props) {
           <Link className="back-link" href={back}><ArrowLeft size={17} aria-hidden />
             {back.startsWith("/saved") ? "Back to saved papers" : "Back to feed"}
           </Link>
-          <DemoBadge />
+          {isArchivePaper(paper) ? <LiveBadge /> : <DemoBadge />}
         </div>
         <PaperCard paper={paper} detail />
-        <p className="demo-note">This paper and its authors are fictional. There is no arXiv record.</p>
+        {!isArchivePaper(paper) && <p className="demo-note">This paper and its authors are fictional. There is no arXiv record.</p>}
       </main>
     </>
   );

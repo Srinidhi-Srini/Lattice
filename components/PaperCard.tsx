@@ -1,7 +1,7 @@
-import { Clock3, Files } from "lucide-react";
+import { Clock3, ExternalLink, Files } from "lucide-react";
 import Link from "next/link";
 import { paperPath } from "@/lib/data";
-import type { DemoPaper } from "@/lib/types";
+import { isArchivePaper, type Paper } from "@/lib/types";
 import { BookmarkButton } from "./BookmarkButton";
 import { FieldBadge } from "./CategoryBar";
 import { ShareButton } from "./ShareButton";
@@ -11,7 +11,15 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 
-export function PaperCard({ paper, detail = false, backHref }: { paper: DemoPaper; detail?: boolean; backHref?: string }) {
+const scopeLabels = {
+  "demo-full-text": "Demo · Full-text example",
+  "demo-abstract": "Demo · Abstract only",
+  html: "Full text · HTML",
+  pdf: "Full text · PDF",
+  abstract: "Abstract only",
+};
+
+export function PaperCard({ paper, detail = false, backHref }: { paper: Paper; detail?: boolean; backHref?: string }) {
   const href = paperPath(paper.id);
   const detailHref = backHref && backHref !== "/" ? `${href}?${new URLSearchParams({ from: backHref })}` : href;
 
@@ -36,15 +44,22 @@ export function PaperCard({ paper, detail = false, backHref }: { paper: DemoPape
           <span><Clock3 size={14} aria-hidden />{paper.readMinutes} min read</span>
         </div>
       </div>
-      <SlideCarousel slides={paper.slides} title={paper.title} />
+      {paper.summary
+        ? <SlideCarousel summary={paper.summary} title={paper.title} detail={detail} />
+        : <div className="pending-summary">
+            <h3>Visual summary pending</h3>
+            <p>{isArchivePaper(paper) && paper.abstract}</p>
+          </div>}
+
       <div className="paper-footer">
-        <span className="source-scope" data-scope={paper.source} title="Fictional demo paper without an arXiv record">
+        <span className="source-scope" data-scope={paper.summary?.sourceScope}>
           <Files size={15} aria-hidden />
-          {paper.source === "demo-abstract" ? "Demo · Abstract only" : "Demo · Full-text example"}
+          {paper.summary ? scopeLabels[paper.summary.sourceScope] : "Paper indexed"}
         </span>
         <div className="paper-actions">
           <BookmarkButton id={paper.id} />
           <ShareButton href={href} />
+          {isArchivePaper(paper) && <a className="card-action" href={paper.arxivUrl} target="_blank" rel="noopener noreferrer">arXiv <ExternalLink size={14} aria-hidden /></a>}
         </div>
       </div>
     </article>
