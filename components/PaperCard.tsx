@@ -19,46 +19,54 @@ const scopeLabels = {
   abstract: "Abstract only",
 };
 
-export function PaperCard({ paper, detail = false, backHref }: { paper: Paper; detail?: boolean; backHref?: string }) {
+export function PaperCard({ paper, detail = false, backHref, initialSlide = 0, reason }: {
+  paper: Paper; detail?: boolean; backHref?: string; initialSlide?: number; reason?: "For you" | "Trending";
+}) {
   const href = paperPath(paper.id);
   const detailHref = backHref && backHref !== "/" ? `${href}?${new URLSearchParams({ from: backHref })}` : href;
+  const imageFirst = !detail && !!paper.summary;
+  const titleId = `title-${paper.id}`;
+  const heading = (
+    <div className="paper-heading">
+      <div className="paper-tags">
+        <FieldBadge field={paper.field} />
+        <span className="category-code">{paper.category}</span>
+        {reason && <span className="post-reason">{reason}</span>}
+      </div>
+      {detail ? <h1 id={titleId}>{paper.title}</h1>
+        : imageFirst ? <div className="paper-title"><Link href={detailHref}>{paper.title}</Link></div>
+        : <h2 id={titleId}><Link href={detailHref}>{paper.title}</Link></h2>}
+      <p className="paper-authors">
+        {(detail ? paper.authors : paper.authors.slice(0, 2)).join(", ")}
+        {!detail && paper.authors.length > 2 ? ", et al." : ""}
+      </p>
+      <div className="paper-meta">
+        <time dateTime={paper.date}>{dateFormatter.format(new Date(paper.date))}</time>
+        <span className="meta-divider" />
+        <span><Clock3 size={14} aria-hidden />{paper.readMinutes} min read</span>
+      </div>
+    </div>
+  );
 
   return (
-    <article className={`paper-card${detail ? " paper-detail" : ""}`} data-field={paper.field}
-      aria-labelledby={`title-${paper.id}`}>
-      <div className="paper-heading">
-        <div className="paper-tags">
-          <FieldBadge field={paper.field} />
-          <span className="category-code">{paper.category}</span>
-        </div>
-        {detail
-          ? <h1 id={`title-${paper.id}`}>{paper.title}</h1>
-          : <h2 id={`title-${paper.id}`}><Link href={detailHref}>{paper.title}</Link></h2>}
-        <p className="paper-authors">
-          {(detail ? paper.authors : paper.authors.slice(0, 2)).join(", ")}
-          {!detail && paper.authors.length > 2 ? ", et al." : ""}
-        </p>
-        <div className="paper-meta">
-          <time dateTime={paper.date}>{dateFormatter.format(new Date(paper.date))}</time>
-          <span className="meta-divider" />
-          <span><Clock3 size={14} aria-hidden />{paper.readMinutes} min read</span>
-        </div>
-      </div>
+    <article className={`paper-card${detail ? " paper-detail" : " feed-post"}`} data-field={paper.field} aria-labelledby={titleId}>
+      {imageFirst ? <h2 id={titleId} className="sr-only">{paper.title}</h2> : heading}
       {paper.summary
-        ? <SlideCarousel summary={paper.summary} title={paper.title} detail={detail} />
+        ? <SlideCarousel key={`${paper.summary.paperVersion}:${paper.summary.formatVersion}:${initialSlide}`}
+            summary={paper.summary} title={paper.title} paperId={paper.id} href={href} detail={detail} initialSlide={initialSlide} />
         : <div className="pending-summary">
             <h3>Visual summary pending</h3>
             <p>{isArchivePaper(paper) && paper.abstract}</p>
           </div>}
-
+      {imageFirst && heading}
       <div className="paper-footer">
         <span className="source-scope" data-scope={paper.summary?.sourceScope}>
           <Files size={15} aria-hidden />
           {paper.summary ? scopeLabels[paper.summary.sourceScope] : "Paper indexed"}
         </span>
         <div className="paper-actions">
-          <BookmarkButton id={paper.id} />
-          <ShareButton href={href} />
+          {!paper.summary && <BookmarkButton id={paper.id} />}
+          {(detail || !paper.summary) && <ShareButton href={href} />}
           {isArchivePaper(paper) && <a className="card-action" href={paper.arxivUrl} target="_blank" rel="noopener noreferrer">arXiv <ExternalLink size={14} aria-hidden /></a>}
         </div>
       </div>

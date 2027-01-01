@@ -35,6 +35,11 @@ export function archiveMode(): ArchiveMode {
   return config() ? "live" : "invalid";
 }
 
+export function readerConnection() {
+  const credentials = config();
+  return credentials ? { url: credentials.url.origin, key: credentials.key } : null;
+}
+
 function isTimestamp(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value));
 }

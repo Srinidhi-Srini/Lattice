@@ -3,6 +3,8 @@ import "@fontsource-variable/dm-sans/wght.css";
 import "@fontsource-variable/newsreader/wght.css";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import { ReaderProvider } from "@/components/ReaderProvider";
+import { readerConnection } from "@/lib/archive";
 
 export const metadata: Metadata = {
   title: { default: "Lattice", template: "%s · Lattice" },
@@ -22,7 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <a className="skip-link" href="#content">Skip to content</a>
-        {children}
+        <ReaderProvider connection={readerConnection()}>{children}</ReaderProvider>
       </body>
     </html>
   );

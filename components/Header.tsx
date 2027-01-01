@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, type FormEvent } from "react";
 import { useBookmarks } from "@/lib/bookmarks";
+import { useReader } from "./ReaderProvider";
 
 type Props = {
   query?: string;
@@ -16,6 +17,7 @@ type Props = {
 export function Header({ query, onSearch, feedHref = "/" }: Props) {
   const path = usePathname();
   const bookmarks = useBookmarks();
+  const { active } = useReader();
   const searchInput = useRef<HTMLInputElement>(null);
 
   function clearSearch() {
@@ -35,7 +37,7 @@ export function Header({ query, onSearch, feedHref = "/" }: Props) {
           <span>Lattice</span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
-          <Link href={feedHref} aria-current={path === "/" ? "page" : undefined}>Explore</Link>
+          <Link href={feedHref} aria-current={path === "/" ? "page" : undefined}>Feed</Link>
           <Link href="/saved" aria-current={path === "/saved" ? "page" : undefined}>
             <Bookmark size={15} aria-hidden />
             Saved <span className="saved-count" aria-label={`${bookmarks?.length ?? 0} saved papers`}>{bookmarks?.length ?? 0}</span>
@@ -55,7 +57,7 @@ export function Header({ query, onSearch, feedHref = "/" }: Props) {
           />
           {query && <button type="button" className="clear-search" aria-label="Clear search" onClick={clearSearch}><X size={16} aria-hidden /></button>}
         </form>
-        <Link className="account-link" href="/sign-in" aria-label="Account options" title="Account options">
+        <Link className="account-link" href="/sign-in" aria-label="Account options" title="Account options" data-active={active || undefined}>
           <CircleUserRound size={20} strokeWidth={1.65} aria-hidden />
         </Link>
       </div>

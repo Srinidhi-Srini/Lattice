@@ -16,9 +16,10 @@
   "published_at": "2026-07-01T00:00:00+00:00",
   "updated_at": "2026-07-01T00:00:00+00:00",
   "summary": {
-    "formatVersion": 2,
+    "formatVersion": 3,
     "paperVersion": "2607.00001v1",
     "sourceScope": "html",
+    "centralEvidenceId": "e-4",
     "sourceRefs": [
       {
         "id": "s-1",
@@ -27,13 +28,13 @@
       },
       {
         "id": "s-3",
-        "label": "Method",
-        "url": "https://arxiv.org/html/2607.00001v1#method"
+        "label": "Results",
+        "url": "https://arxiv.org/html/2607.00001v1#results"
       },
       {
         "id": "s-4",
-        "label": "Results",
-        "url": "https://arxiv.org/html/2607.00001v1#results"
+        "label": "Method",
+        "url": "https://arxiv.org/html/2607.00001v1#method"
       },
       {
         "id": "s-5",
@@ -75,14 +76,14 @@
       },
       {
         "id": "e-4",
-        "kind": "method",
-        "claim": "We compare an insulated sensor with a baseline sensor and keep both in the same temperature chamber.",
+        "kind": "finding",
+        "claim": "Insulation lengthened the time required to reach the same calibration endpoint in the chamber.",
         "sourceRefId": "s-3"
       },
       {
-        "id": "e-6",
-        "kind": "finding",
-        "claim": "Insulation lengthened the time required to reach the same calibration endpoint in the chamber.",
+        "id": "e-5",
+        "kind": "method",
+        "claim": "We compare an insulated sensor with a baseline sensor and keep both in the same temperature chamber.",
         "sourceRefId": "s-4"
       },
       {
@@ -99,7 +100,7 @@
         "caption": "Compare the same endpoint in the chamber.",
         "description": "The baseline attained the endpoint sooner than the insulated sensor.",
         "evidenceIds": [
-          "e-6",
+          "e-4",
           "e-1",
           "e-2"
         ],
@@ -115,12 +116,13 @@
         }
       },
       {
-        "role": "method",
+        "role": "reasoning",
         "heading": "Match the chamber conditions",
         "caption": "Compare calibration under the same conditions.",
         "description": "Calibrate both sensors and compare their response times.",
         "evidenceIds": [
-          "e-4"
+          "e-4",
+          "e-5"
         ],
         "visual": {
           "kind": "sequence",
@@ -132,14 +134,21 @@
               "title": "Measure"
             }
           ]
-        }
+        },
+        "explanation": [
+          {
+            "kind": "paragraph",
+            "text": "The comparison measures the time each sensor takes to reach the same calibration endpoint. Both sensors use matched instruments in one temperature chamber, so the response time is measured against a common environment and target. Holding the endpoint fixed gives the difference in time a direct interpretation as the response delay produced by the insulation in this setup. Repeating the calibration lets each condition be characterized by its mean response time across sensors."
+          }
+        ]
       },
       {
         "role": "evidence",
         "heading": "The reported endpoint takes longer",
-        "caption": "The chart includes the reported variation.",
+        "caption": "Compare mean times for the same calibration endpoint.",
         "description": "Both groups used the same endpoint and chamber.",
         "evidenceIds": [
+          "e-4",
           "e-1",
           "e-2"
         ],
@@ -149,7 +158,13 @@
             "e-1",
             "e-2"
           ]
-        }
+        },
+        "explanation": [
+          {
+            "kind": "paragraph",
+            "text": "The reported baseline mean is 12 s and the insulated mean is 18 s. Agreement on the endpoint matters because the longer time would be difficult to interpret if the insulated sensor had been calibrated to a different target. Under the matched chamber conditions, the comparison supports a slower response for the insulated sensor. The means summarize the response of each group across sensors, and the reported standard deviations describe variation around those means."
+          }
+        ]
       },
       {
         "role": "limits",
@@ -157,7 +172,10 @@
         "caption": "Outdoor performance remains open.",
         "description": "The comparison covers the chamber and leaves outdoor conditions untested.",
         "evidenceIds": [
-          "e-7"
+          "e-4",
+          "e-7",
+          "e-1",
+          "e-2"
         ],
         "visual": {
           "kind": "comparison",
@@ -169,7 +187,13 @@
               "title": "Open"
             }
           ]
-        }
+        },
+        "explanation": [
+          {
+            "kind": "paragraph",
+            "text": "The comparison fixes chamber temperature and uses 10 sensors in each condition. The reported variation is a standard deviation describing spread across sensors under that fixed condition. The result describes the tested temperature and calibration endpoint. To assess whether the response delay persists outdoors, the comparison would have to be repeated under the changing environmental conditions where the sensors will actually be used. Such a test would vary the environment while continuing to measure both groups against the same endpoint."
+          }
+        ]
       }
     ]
   }

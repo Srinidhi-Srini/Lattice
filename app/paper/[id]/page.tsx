@@ -32,7 +32,13 @@ function safeReturn(value: string | string[] | undefined) {
   return feedUrl(path, parseField(query.get("field")), (query.get("q") ?? "").slice(0, 120));
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+function sharedSlideIndex(value: string | string[] | undefined, count: number) {
+  if (typeof value !== "string" || !/^[1-7]$/.test(value)) return undefined;
+  const index = Number(value) - 1;
+  return index < count ? index : undefined;
+}
+
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const paper = await lookupPaper((await params).id);
   if (!paper) return { title: "Paper unavailable" };
 
@@ -41,6 +47,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const protocol = request.get("x-forwarded-proto") === "https" ? "https" : "http";
   const origin = siteOrigin(host ? `${protocol}://${host}` : undefined);
   const url = origin ? new URL(paperPath(paper.id), origin).href : undefined;
+  const index = sharedSlideIndex((await searchParams).slide, paper.summary?.slides.length ?? 0);
+  const selected = index === undefined ? undefined : paper.summary?.slides[index];
   const description = isArchivePaper(paper)
     ? paper.summary?.slides[0].caption ?? paper.abstract.slice(0, 250)
     : `Fictional demo paper. ${paper.summary.slides[0].caption}`;
@@ -49,7 +57,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: paper.title,
     description,
     alternates: { canonical: url },
-    openGraph: { title: paper.title, description, url, siteName: "Lattice", type: "article" },
+    openGraph: {
+      title: selected?.heading ?? paper.title, description: selected?.caption ?? description,
+      url: url && index !== undefined ? `${url}?slide=${index + 1}` : url, siteName: "Lattice", type: "article",
+    },
   };
 }
 
@@ -57,7 +68,9 @@ export default async function PaperPage({ params, searchParams }: Props) {
   const paper = await lookupPaper((await params).id);
   if (!paper) notFound();
 
-  const back = safeReturn((await searchParams).from);
+  const query = await searchParams;
+  const back = safeReturn(query.from);
+  const initialSlide = sharedSlideIndex(query.slide, paper.summary?.slides.length ?? 0);
 
   return (
     <>
@@ -69,7 +82,7 @@ export default async function PaperPage({ params, searchParams }: Props) {
           </Link>
           {isArchivePaper(paper) ? <LiveBadge /> : <DemoBadge />}
         </div>
-        <PaperCard paper={paper} detail />
+        <PaperCard paper={paper} detail initialSlide={initialSlide} />
         {!isArchivePaper(paper) && <p className="demo-note">This paper and its authors are fictional. There is no arXiv record.</p>}
       </main>
     </>

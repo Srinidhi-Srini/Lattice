@@ -11,22 +11,37 @@ beforeAll(async () => {
   await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
   const schema = await readFile(new URL("../supabase/visual_archive.sql", import.meta.url), "utf8");
   // Start with the original behavior, then exercise the same migration existing archives use.
-  await db.exec(schema.replace("check (format_version in (1, 2))", "check (format_version = 1)")
+  await db.exec(schema.replace("check (format_version in (1, 2, 3))", "check (format_version = 1)")
     .replace("and r.reviewed_at is not null", "and r.format_version = 1 and r.reviewed_at is not null")
     .replace(", r.format_version desc nulls last", ""));
-  await db.exec(await readFile(new URL("../supabase/visual_archive_v2.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("../supabase/visual_archive_v3.sql", import.meta.url), "utf8"));
 }, 15000);
 
 afterAll(async () => { await db.close(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+function legacySummary(formatVersion: 1 | 2, paperVersion = fixture.summary.paperVersion) {
+  return {
+    ...fixture.summary, centralEvidenceId: undefined, paperVersion, formatVersion,
+    slides: fixture.summary.slides.map((slide) => ({
+      ...slide,
+      role: slide.role === "reasoning" ? "method" : slide.role,
+      explanation: undefined,
+      art: formatVersion === 1 ? undefined : slide.art,
+    })),
+  };
+}
 
 describe("live archive", () => {
   it("validates shared Python JSON evidence and fails closed on fabricated comparisons", () => {
     const original = parseArchivePaper(fixture);
     expect(original.summary?.slides[0].visual.kind).toBe("chart");
     expect(original.summary?.slides[0].art).toEqual({ motif: "measure" });
-    const old = { ...fixture.summary, formatVersion: 1, slides: fixture.summary.slides.map((slide) => ({ ...slide, art: undefined })) };
-    expect(isVisualSummary(old, fixture.arxiv_version_id)).toBe(true);
+    for (const format of [1, 2] as const) {
+      expect(isVisualSummary(legacySummary(format), fixture.arxiv_version_id)).toBe(true);
+    }
+    expect(original.summary?.centralEvidenceId).toBe(fixture.summary.centralEvidenceId);
+    expect(original.summary?.slides[1].explanation?.some((block) => block.kind === "paragraph")).toBe(true);
     const misplaced = { ...fixture.summary, slides: fixture.summary.slides.map((slide, index) =>
       index === 1 ? { ...slide, art: fixture.summary.slides[0].art } : slide) };
     expect(isVisualSummary(misplaced, fixture.arxiv_version_id)).toBe(false);
@@ -51,7 +66,7 @@ describe("live archive", () => {
     };
     for (const version of [1, 2]) {
       await insertPaper(version);
-      await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model) values ($1,$2,2,$3,'fixture')",
+      await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model) values ($1,$2,3,$3,'fixture')",
         [fixture.arxiv_id, version, { ...fixture.summary, paperVersion: `${fixture.arxiv_id}v${version}` }]);
     }
     await db.exec("set role anon");
@@ -74,20 +89,16 @@ describe("live archive", () => {
     await db.exec("reset role");
   }, 15000);
 
-  it("keeps an approved version-one graphic visible until its redesigned cover is reviewed", async () => {
+  it("keeps the approved caption-based explainer visible until its technical revision is reviewed", async () => {
     const versionId = `${fixture.arxiv_id}v2`;
-    const legacy = {
-      ...fixture.summary, paperVersion: versionId, formatVersion: 1,
-      slides: fixture.summary.slides.map((slide) => ({ ...slide, art: undefined })),
-    };
     await db.exec("set role service_role");
-    await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model,reviewed_at) values ($1,2,1,$2,'legacy',now())",
-      [fixture.arxiv_id, legacy]);
-    await db.exec("update public.lattice_visual_revisions set reviewed_at=null where version=2 and format_version=2; set role anon;");
+    await db.query("insert into public.lattice_visual_revisions(arxiv_id,version,format_version,summary,model,reviewed_at) values ($1,2,2,$2,'legacy',now())",
+      [fixture.arxiv_id, legacySummary(2, versionId)]);
+    await db.exec("update public.lattice_visual_revisions set reviewed_at=null where version=2 and format_version=3; set role anon;");
     const readVersion = async () => (await db.query("select summary->>'formatVersion' as format from public.lattice_archive")).rows;
-    expect(await readVersion()).toEqual([{ format: "1" }]);
-    await db.exec("set role service_role; update public.lattice_visual_revisions set reviewed_at=now() where version=2 and format_version=2; set role anon;");
     expect(await readVersion()).toEqual([{ format: "2" }]);
+    await db.exec("set role service_role; update public.lattice_visual_revisions set reviewed_at=now() where version=2 and format_version=3; set role anon;");
+    expect(await readVersion()).toEqual([{ format: "3" }]);
     await db.exec("reset role");
   });
 

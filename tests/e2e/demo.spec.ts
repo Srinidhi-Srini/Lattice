@@ -104,7 +104,56 @@ test("renders a shareable paper, reports clipboard results, and handles invalid 
   await page.goto(`${path}?from=https://example.org/`);
   await expect(page.getByRole("link", { name: "Back to feed" })).toHaveAttribute("href", "/");
   await page.getByRole("link", { name: "Account options" }).click();
-  await expect(page.getByRole("heading", { name: "Accounts are unavailable in this demo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Try a demo profile" })).toBeVisible();
+});
+
+test("copies the active feed slide and opens the shared proof at that slide", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const card = page.getByRole("article", { name: mathTitle });
+  await card.getByRole("button", { name: "Go to slide 3" }).click();
+  await expect(card.getByText("Slide 3 / 4")).toBeVisible();
+  await card.getByRole("button", { name: "Share current slide" }).click();
+  await expect(card.getByRole("button", { name: "Copied!" })).toBeVisible();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(url).search).toBe("?slide=3");
+  await page.goto(url);
+  await expect(page.getByRole("heading", { name: "An exact count" })).toBeVisible();
+  await expect(page.getByText("Slide 3 / 4")).toBeVisible();
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "An exact count");
+  await expect.poll(() => page.locator(".slide-viewport").evaluate((node) => Math.round(node.scrollLeft / node.clientWidth))).toBe(2);
+});
+
+test("tries account preferences, persistent likes, and a private demo discussion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Tune your feed" }).click();
+  await page.getByRole("textbox", { name: "Display name" }).fill("Proof reader");
+  await page.getByRole("button", { name: "Math", exact: true }).click();
+  await page.getByRole("button", { name: "Start demo profile" }).click();
+  await page.getByRole("link", { name: "Back to feed" }).click();
+  await expect(page.getByRole("article").first()).toHaveAccessibleName(mathTitle);
+  await page.getByRole("button", { name: "Latest", exact: true }).click();
+  await expect(page.getByRole("article").first()).toHaveAccessibleName(physicsTitle);
+  const card = page.getByRole("article", { name: mathTitle });
+  await card.getByRole("button", { name: "Like paper", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Unlike paper" })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(card.getByRole("button", { name: "Unlike paper" })).toBeVisible();
+  await card.getByRole("button", { name: "Comments", exact: true }).click();
+  const thread = page.getByRole("dialog", { name: "Comments" });
+  await thread.getByRole("textbox", { name: "Write a comment" }).fill("The construction also handles self-pairs.");
+  await thread.getByRole("button", { name: "Post comment" }).click();
+  await expect(thread.getByText("The construction also handles self-pairs.")).toBeVisible();
+  await thread.getByRole("button", { name: "Delete" }).click();
+  await expect(thread.getByText("No comments yet.")).toBeVisible();
+  await thread.getByRole("button", { name: "Close comments" }).click();
+  await page.getByRole("link", { name: "Account options" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("link", { name: "Lattice home" }).click();
+  await expect(card.getByRole("link", { name: "Sign in to like paper" })).toBeVisible();
+  await card.getByRole("button", { name: "Comments", exact: true }).click();
+  await expect(thread.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("passes automated accessibility checks on the feed", async ({ page }) => {
@@ -196,4 +245,34 @@ test("renders editorial art only on the cover and exact timing marks on later sl
     const slide = viewport.querySelector('.slide[aria-hidden="false"]');
     return slide ? Math.abs(viewport.clientHeight - slide.getBoundingClientRect().height) : Infinity;
   })).toBeLessThan(1);
+});
+
+test("keeps the equations and full proof explanation readable", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  if (info.project.name === "mobile") await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto(`/paper/${mathId}`);
+  const active = page.locator('.slide[aria-hidden="false"]');
+  await expect(active.locator(".technical-copy")).toHaveCount(0);
+  await expect(active.locator("figcaption p")).toContainText("exact sumset count");
+
+  await page.getByRole("button", { name: "Go to slide 2" }).click();
+  await expect(active.getByRole("heading", { name: "Every block pair produces a full integer interval" })).toBeVisible();
+  await expect(active.locator(".technical-copy p")).toHaveCount(2);
+  await expect(active.locator(".technical-copy > :first-child")).toHaveAttribute("aria-label", "Equation");
+  await expect(active.locator(".technical-copy .katex")).toHaveCount(2);
+  await expect(active.locator(".technical-copy .katex").first()).toBeVisible();
+  await expect(active.locator(".technical-copy")).toContainText("every intermediate offset occurs");
+  await expect.poll(() => page.locator(".slide-viewport").evaluate((viewport) => {
+    const slide = viewport.querySelector('.slide[aria-hidden="false"]');
+    return slide ? Math.abs(viewport.clientHeight - slide.getBoundingClientRect().height) : Infinity;
+  })).toBeLessThan(1);
+  const lastParagraph = active.locator(".technical-copy p").last();
+  await lastParagraph.scrollIntoViewIfNeeded();
+  await expect(lastParagraph).toBeInViewport();
+
+  await page.getByRole("button", { name: "Go to slide 4" }).click();
+  await expect(active.getByText("Reasoning", { exact: true })).toBeVisible();
+  await expect(active.locator(".technical-copy .katex")).toHaveCount(0);
+  await expect(active.locator(".technical-copy p")).toHaveCount(2);
+  await expect(active.locator(".technical-copy")).toContainText("repeated start sum");
 });

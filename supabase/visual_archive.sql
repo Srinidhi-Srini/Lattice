@@ -22,7 +22,7 @@ create index lattice_papers_field on public.lattice_papers (field, published_at 
 create table public.lattice_visual_revisions (
   arxiv_id text not null,
   version integer not null,
-  format_version integer not null check (format_version in (1, 2)),
+  format_version integer not null check (format_version in (1, 2, 3)),
   summary jsonb not null check (
     jsonb_typeof(summary) = 'object'
     and (summary->'formatVersion' = to_jsonb(format_version)) is true

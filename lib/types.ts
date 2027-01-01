@@ -5,7 +5,7 @@ export type Field = (typeof fields)[number];
 export type Filter = Field | "All";
 export type SourceScope = "demo-full-text" | "demo-abstract" | "html" | "pdf" | "abstract";
 export type EvidenceKind = "finding" | "method" | "assumption" | "theorem" | "evidence" | "limit" | "proposal";
-export type SlideRole = "finding" | "context" | "method" | "evidence" | "limits";
+export type SlideRole = "finding" | "context" | "method" | "reasoning" | "evidence" | "limits";
 
 export type SourceRef = {
   id: string;
@@ -48,6 +48,10 @@ export type Visual =
   | { kind: "chart"; evidenceIds: readonly string[] }
   | { kind: "figure"; sourceRefId: string; imageUrl: string; alt: string; credit: string; notes?: readonly { x: number; y: number; text: string }[] };
 
+export type ExplanationBlock =
+  | { kind: "paragraph"; text: string }
+  | { kind: "equation"; latex: string; evidenceId?: string };
+
 export type Slide = {
   role: SlideRole;
   heading: string;
@@ -56,11 +60,13 @@ export type Slide = {
   evidenceIds: readonly string[];
   visual: Visual;
   art?: CoverArt;
+  explanation?: readonly ExplanationBlock[];
   latex?: string;
 };
 
 export type VisualSummary = {
-  formatVersion: 1 | 2;
+  formatVersion: 1 | 2 | 3;
+  centralEvidenceId?: string;
   paperVersion: string;
   sourceScope: SourceScope;
   sourceRefs: readonly SourceRef[];

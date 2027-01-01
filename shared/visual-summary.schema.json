@@ -15,7 +15,8 @@
       "type": "integer",
       "enum": [
         1,
-        2
+        2,
+        3
       ]
     },
     "paperVersion": {
@@ -56,6 +57,9 @@
       },
       "minItems": 4,
       "maxItems": 7
+    },
+    "centralEvidenceId": {
+      "$ref": "#/definitions/id"
     }
   },
   "definitions": {
@@ -460,7 +464,8 @@
             "context",
             "method",
             "evidence",
-            "limits"
+            "limits",
+            "reasoning"
           ]
         },
         "heading": {
@@ -497,6 +502,14 @@
         },
         "art": {
           "$ref": "#/definitions/art"
+        },
+        "explanation": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/definitions/explanationBlock"
+          }
         }
       }
     },
@@ -538,6 +551,65 @@
           "pattern": "^data:image/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$"
         }
       }
+    },
+    "explanationBlock": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "text"
+          ],
+          "properties": {
+            "kind": {
+              "const": "paragraph"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "latex"
+          ],
+          "properties": {
+            "kind": {
+              "const": "equation"
+            },
+            "latex": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "evidenceId": {
+              "$ref": "#/definitions/id"
+            }
+          }
+        }
+      ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "formatVersion": {
+            "const": 3
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "centralEvidenceId"
+        ]
+      }
+    }
+  ]
 }

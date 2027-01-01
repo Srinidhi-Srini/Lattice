@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, Link2 } from "lucide-react";
+import { Check, Link2, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { siteOrigin } from "@/lib/site";
 
-export function ShareButton({ href }: { href: string }) {
-  const [status, setStatus] = useState<"ready" | "copied" | "error">("ready");
+export function ShareButton({ href, kind = "paper" }: { href: string; kind?: "paper" | "slide" }) {
+  const [result, setResult] = useState<{ href: string; status: "copied" | "error" }>();
+  const status = result?.href === href ? result.status : "ready";
   const [fallbackUrl, setFallbackUrl] = useState("");
   const reset = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -17,27 +18,27 @@ export function ShareButton({ href }: { href: string }) {
     if (reset.current) clearTimeout(reset.current);
     try {
       await navigator.clipboard.writeText(url);
-      setStatus("copied");
-      reset.current = setTimeout(() => setStatus("ready"), 1800);
+      setResult({ href, status: "copied" });
+      reset.current = setTimeout(() => setResult(undefined), 1800);
     } catch {
       setFallbackUrl(url);
-      setStatus("error");
+      setResult({ href, status: "error" });
     }
   }
 
   return (
     <>
       <button type="button" className="card-action" onClick={copy}
-        aria-label={status === "copied" ? "Copied!" : "Copy paper link"}>
-        {status === "copied" ? <Check size={16} aria-hidden /> : <Link2 size={16} aria-hidden />}
+        aria-label={status === "copied" ? "Copied!" : kind === "slide" ? "Share current slide" : "Copy paper link"}>
+        {status === "copied" ? <Check size={20} aria-hidden /> : kind === "slide" ? <Send size={20} aria-hidden /> : <Link2 size={16} aria-hidden />}
         <span>{status === "copied" ? "Copied!" : "Share"}</span>
       </button>
       <span role="status" className="sr-only">
-        {status === "copied" && "Paper link copied."}
-        {status === "error" && "Clipboard unavailable. Copy the link from the paper link field."}
+        {status === "copied" && (kind === "slide" ? "Slide link copied." : "Paper link copied.")}
+        {status === "error" && "Clipboard unavailable. Select and copy the link manually."}
       </span>
       {status === "error" && (
-        <input className="share-fallback" aria-label="Paper link" value={fallbackUrl} readOnly
+        <input className="share-fallback" aria-label={kind === "slide" ? "Slide link" : "Paper link"} value={fallbackUrl} readOnly
           onFocus={(event) => event.currentTarget.select()} />
       )}
     </>

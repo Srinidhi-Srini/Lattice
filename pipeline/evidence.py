@@ -17,6 +17,9 @@ ATTRIBUTION_WARNING = re.compile(r"reprinted|by permission|adapted from|courtesy
 MEASURE_HEADER = re.compile(r"(.{2,65}?)\s*(?:\[([^\]]{1,25})\]|\(([^)]{1,25})\))$")
 MEASUREMENT = re.compile(r"([-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(?:±\s*(\d+(?:\.\d+)?))?")
 MATH_COMMANDS = set(json.loads((Path(__file__).resolve().parents[1] / "shared" / "katex-commands.json").read_text()))
+MAX_CONTEXT_CHARS = 18000
+SOURCE_CONTEXT_CHARS = 1500
+MAX_EVIDENCE = 48
 GROUP_HEADERS = {"group", "method", "model", "arm", "condition", "treatment", "variant", "system", "strategy"}
 
 
@@ -28,10 +31,25 @@ class Inventory:
     evidence: list[dict] = field(default_factory=list)
     figures: dict[str, dict] = field(default_factory=dict)
     equations: dict[str, str] = field(default_factory=dict)
+    contexts: dict[str, str] = field(default_factory=dict)
+
+    def remember_context(self, label: str, url: str, text: str) -> None:
+        source = next((item for item in self.sources if item["label"] == label[:160] and item["url"] == url), None)
+        if not source or source["id"] in self.contexts:
+            return
+        budget = min(SOURCE_CONTEXT_CHARS, MAX_CONTEXT_CHARS - sum(map(len, self.contexts.values())))
+        if budget <= 0:
+            return
+        text = clean(text)
+        if len(text) > budget:
+            text = text[:budget].rsplit(" ", 1)[0]
+        if text:
+            self.contexts[source["id"]] = text
 
     def add(self, label: str, url: str, kind: str, claim: str, measurement=None) -> str | None:
         claim = clean(claim)
-        if len(self.evidence) >= 48 or not claim or any(item["claim"] == claim and "measurement" not in item for item in self.evidence):
+        label = label[:160]
+        if len(self.evidence) >= MAX_EVIDENCE or not claim or any(item["claim"] == claim and "measurement" not in item for item in self.evidence):
             return None
         source = next((source for source in self.sources if source["url"] == url and source["label"] == label), None)
         if source is None:
@@ -47,7 +65,19 @@ class Inventory:
 
 def excerpts(text: str, max_count: int = 4) -> list[str]:
     items = re.split(r"(?<=[.!?])\s+(?=[A-Z\\(])", clean(text))
-    return [item for item in items if 24 <= len(item) <= 250 and len(item.split()) <= 25][:max_count]
+    snippets = []
+    for item in items:
+        if len(item) < 24:
+            continue
+        if len(item) > 250 or len(item.split()) > 25:
+            prefix = " ".join(item.split()[:25])
+            if len(prefix) > 249:
+                prefix = prefix[:249].rsplit(" ", 1)[0]
+            item = prefix + "…"
+        snippets.append(item)
+        if len(snippets) == max_count:
+            break
+    return snippets
 
 
 def section_kind(title: str, sentence: str) -> str:
@@ -181,38 +211,54 @@ def article_inventory(body: bytes, paper: Paper) -> Inventory | None:
             continue
         result.figures[item] = {"imageUrl": url, "alt": text[:220], "credit": f"{paper.authors[0]} et al. · {license_url}"}
 
-    def priority(item):
-        label = item[0].lower()
-        return 0 if re.search(r"result|method|conclusion|limitation|proof|theorem", label) else 1
+    def priority(label):
+        label = label.lower()
+        if re.search(r"result|finding|theorem|proposition|proof|conclusion", label):
+            return 0
+        return 1 if re.search(r"method|approach|analysis|discussion|limitation", label) else 2
 
-    for title, section in sorted(headings, key=priority)[:28]:
-        paragraphs = []
-        for paragraph in section.find_all(["p", "div"]):
-            if paragraph.name != "p" and not any(name.startswith("ltx_theorem") for name in paragraph.get("class", [])):
-                continue
-            if paragraph.find_parent("section") is section and not paragraph.find_parent(["table", "figure"]):
-                paragraphs.append(clean(paragraph.get_text(" ", strip=True)))
-        for quote_text in excerpts(" ".join(paragraphs), 4):
-            result.add(title, locator(section, document), section_kind(title, quote_text), quote_text)
+    formulas = []
     for formula in article.select("math[alttext]"):
-        if len(result.equations) >= 4:
-            break
-        nearest = formula.find_parent("section")
-        if not nearest:
-            continue
+        section = formula.find_parent("section")
+        if section is not None:
+            title = section_label(section) or "Article section"
+            formulas.append((formula, title, section))
+
+    equations = {}
+    for formula, title, section in sorted(formulas, key=lambda item: (item[0].get("display") != "block", priority(item[1]))):
         latex = clean(formula["alttext"]).removeprefix(r"\displaystyle").strip()
         if (latex.startswith(r"\(") and latex.endswith(r"\)")) or (latex.startswith(r"\[") and latex.endswith(r"\]")):
             latex = latex[2:-2].strip()
         if (not latex or len(latex) > 500 or latex.endswith("\\") or re.search(r"[$<>%]", latex)
                 or any(command not in MATH_COMMANDS for command in re.findall(r"\\([a-zA-Z]+|.)", latex))):
             continue
-        title = section_label(nearest) or "Article section"
-        identity = result.add(title, locator(nearest, document), "evidence", f"Equation in {title}.")
+        if latex not in equations:
+            equations[latex] = (title, locator(section, document))
+        if len(equations) == 8:
+            break
+
+    for title, section in sorted(headings, key=lambda item: priority(item[0]))[:28]:
+        paragraphs = []
+        for paragraph in section.find_all(["p", "div"]):
+            if paragraph.name != "p" and not any(name.startswith("ltx_theorem") for name in paragraph.get("class", [])):
+                continue
+            if paragraph.find_parent("section") is section and not paragraph.find_parent(["table", "figure"]):
+                paragraphs.append(clean(paragraph.get_text(" ", strip=True)))
+        context = " ".join(paragraphs)
+        url = locator(section, document)
+        for quote_text in excerpts(context, 4):
+            if len(result.evidence) >= MAX_EVIDENCE - len(equations):
+                break
+            result.add(title, url, section_kind(title, quote_text), quote_text)
+        result.remember_context(title, url, context)
+    for latex, (title, url) in equations.items():
+        identity = result.add(title, url, "evidence", f"Equation in {title}: {latex}")
         if identity:
             result.equations[identity] = latex
 
     for quote_text in excerpts(paper.abstract, 5):
         result.add("Abstract", paper.url("abs"), section_kind("Abstract", quote_text), quote_text)
+    result.remember_context("Abstract", paper.url("abs"), paper.abstract)
     return result if len({item["sourceRefId"] for item in result.evidence}) >= 2 and len(result.evidence) >= 4 else None
 
 
@@ -222,7 +268,9 @@ def pdf_inventory(data: bytes, paper: Paper) -> Inventory | None:
         with pymupdf.open(stream=data, filetype="pdf") as document:
             if document.needs_pass or len(document) == 0:
                 return None
-            indexes = sorted(set(range(min(8, len(document)))) | set(range(max(0, len(document) - 4), len(document))))
+            length = len(document)
+            middle = {length * fraction // 5 for fraction in range(1, 5)}
+            indexes = sorted(set(range(min(8, length))) | middle | set(range(max(0, length - 4), length)))
             for index in indexes:
                 page = document[index]
                 text = page.get_text()
@@ -235,6 +283,7 @@ def pdf_inventory(data: bytes, paper: Paper) -> Inventory | None:
                         current_heading = first
                     for sentence in excerpts(block, 4):
                         result.add(label, url, section_kind(current_heading, sentence), sentence)
+                result.remember_context(label, url, text)
     except (RuntimeError, ValueError):
         return None
     return result if len(result.evidence) >= 4 else None
@@ -244,6 +293,7 @@ def abstract_inventory(paper: Paper) -> Inventory:
     result = Inventory("abstract", paper)
     for text in excerpts(paper.abstract, 12):
         result.add("Abstract", paper.url("abs"), section_kind("Abstract", text), text)
+    result.remember_context("Abstract", paper.url("abs"), paper.abstract)
     return result
 
 

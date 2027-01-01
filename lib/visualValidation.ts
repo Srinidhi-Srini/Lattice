@@ -29,10 +29,37 @@ export function isVisualSummary(value: unknown, paperVersion: string, demo = fal
   if (sourceRefs.some(({ url }) => demo ? !!url : !url || !arxivReference(url, paperVersion, false, abstractOnly))) return false;
   if (evidence.some(({ sourceRefId }) => !ids.has(sourceRefId))) return false;
   if (new Set(slides.map((slide) => slide.heading)).size !== slides.length) return false;
-  if (slides[0].role !== "finding" || slides.at(-1)?.role !== "limits") return false;
-  if (!["method", "evidence"].every((role) => slides.some((slide) => slide.role === role))) return false;
-  return slides.every(({ visual, evidenceIds, latex, art }, index) => {
-    if (value.formatVersion === 2) {
+  if (slides[0].role !== "finding") return false;
+
+  const technical = value.formatVersion === 3;
+  const central = value.centralEvidenceId;
+  if (technical) {
+    const finding = central && records.get(central);
+    const limits = slides.filter(({ role }) => role === "limits");
+    if (!finding || !["finding", "theorem", "proposal"].includes(finding.kind)
+      || !slides.some(({ role }) => role === "reasoning")
+      || limits.length > 1 || (limits.length === 1 && slides.at(-1)?.role !== "limits")) return false;
+  } else if (central !== undefined || slides.at(-1)?.role !== "limits"
+    || !["method", "evidence"].every((role) => slides.some((slide) => slide.role === role))) return false;
+
+  return slides.every(({ visual, evidenceIds, latex, art, explanation, role }, index) => {
+    if (technical) {
+      if (!central || !evidenceIds.includes(central) || latex !== undefined) return false;
+      if (index === 0) {
+        if (explanation) return false;
+      } else {
+        if (!explanation || !["reasoning", "evidence", "limits"].includes(role)) return false;
+        const paragraphs = explanation.flatMap((block) => block.kind === "paragraph" ? [block.text.trim()] : []);
+        const prose = paragraphs.join(" ");
+        const words = prose.split(/\s+/).filter(Boolean).length;
+        const minimumWords = explanation.some((block) => block.kind === "equation") ? 20 : 30;
+        if (paragraphs.some((text) => !text) || words < minimumWords || prose.length > 1800) return false;
+        if (explanation.some((block) => block.kind === "equation"
+          && (!validMath(block.latex) || (block.evidenceId ? !evidenceIds.includes(block.evidenceId) : !demo)))) return false;
+      }
+    } else if (explanation || role === "reasoning") return false;
+
+    if (value.formatVersion >= 2) {
       if ((index === 0) !== !!art || visual.kind === "figure") return false;
       if (visual.kind === "chart" && index === 0 && visual.evidenceIds.length > 3) return false;
       if (visual.kind === "branch" || visual.kind === "sequence" || visual.kind === "comparison") {

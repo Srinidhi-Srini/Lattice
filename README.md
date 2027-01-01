@@ -1,6 +1,6 @@
 # Lattice
 
-Lattice turns papers into visual explainers. An illustrated magazine-style cover leads with the result, then textbook-style diagrams show the method, evidence, and limits. Each panel has source evidence, and detail pages let readers enlarge and zoom graphics.
+Lattice turns papers into visual explainers. An illustrated cover introduces one central discovery. Later slides pair textbook-style diagrams with technical explanations, displaying an equation where it makes the argument clearer. Each panel has source evidence, and detail pages let readers enlarge and zoom graphics.
 
 ## Run the demo
 
@@ -14,7 +14,15 @@ npm run dev -- --hostname localhost
 
 Open [http://localhost:3000](http://localhost:3000). The four example papers and authors are fictional. The demo serves its own graphics, fonts, and icons and needs zero environment variables or API keys.
 
-Search by title, author, or category and filter by discipline. Swipe through slides, use the controls, or press Left and Right with the slide viewport focused. **View source** opens the cited evidence. Select a paper title for the detail page and zoom controls. **Save** stores a bookmark in this browser. Existing demo paper IDs and bookmark storage carry over from the text demo.
+Search by title, author, or category and filter by discipline. Swipe through each full explainer in the feed, use the controls, or press Left and Right with the slide viewport focused. **Share** copies a link that opens the current slide. **View source** opens the cited evidence. Select a paper title for the detail page and zoom controls. **Save** stores a bookmark in this browser. **Tune your feed** opens the local demo profile, where you can pick subjects and try likes and comments. Demo reader activity stays in this browser.
+
+## Enable live reader accounts
+
+1. Apply the [reader migration](supabase/reader_social.sql) after setting up the archive schema or upgrading an existing archive to format 3. Use the same owner-managed project and public frontend credentials as the archive.
+2. Enable the Email provider and email sign-ups in Supabase Auth. Put `{{ .Token }}` in both the Confirm sign up and Magic link or OTP templates so new and returning readers receive a code they can enter in Lattice. Configure your project’s mail delivery for public sign-ups. [Supabase email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless)
+3. Run Lattice with the public URL and anon or publishable key in `.env.local`. Open the account page and verify a sign-in code. In a second account, verify that the first reader’s display name and comment are visible on that paper and that likes and subject preferences are private.
+
+The **For you** feed combines recommended reviewed papers, recent trending papers, and the newest archive entries. Recommendations use chosen subjects and the subjects of liked papers. Trending uses distinct readers’ recent likes and comments, starting at three readers on a paper, and exposes the resulting order. Signed-in readers can see and post paper comments under a display name and delete their own comments. Bookmarks remain browser-local.
 
 See the [figure protocol](docs/figure-protocol.md) for the approved artwork and diagram style and the [visual summary implementation plan](Lattice_Visual_Summaries_Plan.md) for the original rollout.
 
@@ -35,7 +43,7 @@ The offline run emits validated records for an experimental table, a proof, a PD
 
 ## Configure the live archive
 
-1. In a new owner-managed Supabase project, apply [the archive schema](supabase/visual_archive.sql). For an existing Lattice archive, apply [the figure format migration](supabase/visual_archive_v2.sql) instead. The public role can browse indexed papers and reviewed summaries. The ingestion worker can stage drafts using a service-role or secret key.
+1. In a new owner-managed Supabase project, apply [the archive schema](supabase/visual_archive.sql). For an existing Lattice archive, apply [the technical explainer migration](supabase/visual_archive_v3.sql). The public role can browse indexed papers and reviewed summaries. The ingestion worker can stage drafts using a service-role or secret key.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in `.env.local`. Use the Supabase publishable or legacy anon key. Set `NEXT_PUBLIC_SITE_URL` to the production origin when hosting Lattice. Rebuild after changing public environment variables.
 3. Give the pipeline `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, and `ARXIV_USER_AGENT` through the shell or a local `.env`. The user agent must contain a real contact email. `GEMINI_MODEL` can override `gemini-2.5-flash`. Set the optional `GEMINI_ART_MODEL` to an image-capable Gemini model to commission a cover illustration when staging a new draft. The built-in editorial motif is available with the image setting blank. Keep the service-role and Gemini credentials in the ingestion environment. [.env.example](.env.example)
 4. Try a real dry run with a paper you want to review. The command reads arXiv and calls Gemini with your credentials during this step. It emits one validated record and makes zero archive writes.
@@ -82,6 +90,8 @@ The database deduplicates repeat requests and admits at most 12 new requests per
 
 HTML sections and source tables, PDF page text, and abstracts have version-specific links. Numeric comparisons require the same metric, unit and conditions, with table-provided baselines, sample sizes, and uncertainty retained when available. The pipeline draws charts from vetted table cells and uses qualitative visuals when data are sparse. It can carry supported equations directly from identified HTML math. Source figure captions ground qualitative redraws. Numerical redraws use comparable reported values. Earlier approved summaries can still show their attributed source images. Check the illustration and diagram against the cited evidence before approving a draft. [arXiv licensing guide](https://info.arxiv.org/help/license/index.html)
 
+The storyboard selects one central result and cites that result throughout. The cover is brief. Later slides aim for 85 to 130 words of technical explanation written for an advanced undergraduate in the paper’s broad field. Equations appear where they convey a central result, proof step, or inference from the cited evidence. A limits slide is optional and focuses on a boundary that affects interpretation. Generation uses bounded passages from the cited sections or pages along with the evidence inventory. Papers with too little support for a technical explanation remain pending. Approved earlier revisions stay visible until a replacement passes review.
+
 ## Verify locally
 
 ```sh
@@ -97,6 +107,6 @@ Playwright starts the demo server automatically. To reuse Google Chrome, set `PL
 
 ### Verified results
 
-- Lint, type checking, and the Next.js production build passed. Vitest passed 11 tests, including the format migration and review visibility. Pytest passed 15 tests, and the offline CLI produced the expected new-format draft.
-- Playwright passed 15 desktop and mobile Chrome tests. The touch test ran in the mobile project and was skipped on desktop. Both browser projects passed automated accessibility checks. The figures test checks the cover image, five transit markers before and after the shift, and aligned uncertainty bars.
+- Lint, type checking, and the Next.js production build with Webpack passed. Vitest passed 13 tests, including reader privacy, trending aggregation, and archive review visibility. Pytest passed 20 tests, and the offline CLI reproduced the expected technical draft.
+- Chrome passed 21 desktop and mobile tests, including slide sharing, browser-local reader activity, the narrow-screen proof, and accessibility checks. The mobile project ran the touch test.
 - The optional Gemini artwork adapter was tested with a local fixture. Hosted Supabase, live arXiv downloads, and Gemini calls still need owner configuration and real-paper review.

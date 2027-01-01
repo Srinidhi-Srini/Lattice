@@ -1,7 +1,7 @@
-import type { CoverArt, DemoPaper, EvidenceKind, SlideRole, Visual, VisualSummary } from "./types";
+import type { CoverArt, DemoPaper, EvidenceKind, ExplanationBlock, SlideRole, Visual, VisualSummary } from "./types";
 
 type DemoBeat = {
-  role: SlideRole;
+  role: Extract<SlideRole, "finding" | "reasoning" | "evidence" | "limits">;
   section: string;
   heading: string;
   caption: string;
@@ -10,13 +10,19 @@ type DemoBeat = {
   kind?: EvidenceKind;
   visual: Visual;
   art?: CoverArt;
-  latex?: string;
+  explanation?: readonly ExplanationBlock[];
 };
+
+const paragraph = (text: string): ExplanationBlock => ({ kind: "paragraph", text });
+const equation = (latex: string): ExplanationBlock => ({ kind: "equation", latex });
 
 function demoSummary(id: DemoPaper["id"], beats: readonly DemoBeat[], abstractOnly = false): VisualSummary {
   const sourceRefId = (index: number) => abstractOnly ? "abstract" : `section-${index + 1}`;
+  const centralEvidenceId = "e-1";
+
   return {
-    formatVersion: 2,
+    formatVersion: 3,
+    centralEvidenceId,
     paperVersion: id,
     sourceScope: abstractOnly ? "demo-abstract" : "demo-full-text",
     sourceRefs: abstractOnly
@@ -24,12 +30,13 @@ function demoSummary(id: DemoPaper["id"], beats: readonly DemoBeat[], abstractOn
       : beats.map((beat, index) => ({ id: sourceRefId(index), label: `Demo ${beat.section}` })),
     evidence: beats.map((beat, index) => ({
       id: `e-${index + 1}`,
-      kind: beat.kind ?? (beat.role === "limits" ? "limit" : beat.role === "context" ? "assumption" : beat.role),
+      kind: beat.kind ?? (beat.role === "limits" ? "limit" : beat.role === "reasoning" ? "method" : beat.role),
       claim: beat.evidence,
       sourceRefId: sourceRefId(index),
     })),
-    slides: beats.map(({ role, heading, caption, description, visual, art, latex }, index) => ({
-      role, heading, caption, description, visual, art, latex, evidenceIds: [`e-${index + 1}`],
+    slides: beats.map(({ role, heading, caption, description, visual, art, explanation }, index) => ({
+      role, heading, caption, description, visual, art, explanation,
+      evidenceIds: index === 0 ? [centralEvidenceId] : [`e-${index + 1}`, centralEvidenceId],
     })),
   };
 }
@@ -48,43 +55,57 @@ export const papers: readonly DemoPaper[] = [
     summary: demoSummary(quantum, [
       {
         role: "finding", section: "results", heading: "Interior dephasing slows edge leakage",
-        caption: "In the model, dephasing the interior helps a particle remain at the boundary when the drive timing is imperfect.",
+        caption: "In the driven-chain simulation, sufficiently strong dephasing on interior sites slows the loss of edge occupation caused by timing errors. Applying it throughout the chain removes that advantage.",
         description: "Two chains start with the same occupied boundary. With timing errors alone, occupation spreads into the interior more readily. With interior-only dephasing, more occupation stays near the boundary.",
         evidence: "In the simulated open chains, sufficiently strong interior dephasing slowed the loss of edge occupation relative to timing errors alone.",
         visual: { kind: "schematic", scene: "quantum-chain" },
         art: { motif: "nodes", demo: "physics" },
       },
       {
-        role: "method", section: "methods", heading: "Start at the edge and repeat the drive",
-        caption: "Run the same imperfect drive in both cases and change only the interior dephasing.",
-        description: "Prepare a particle at one end, repeat a two-step hopping drive with timing errors, and measure occupation of the first two sites.",
-        evidence: "The simulations used timing errors alone as the baseline and followed edge occupation cycle by cycle.",
+        role: "reasoning", section: "microscopic mechanism", heading: "Dephasing acts on the coherence that carries current",
+        caption: "A site-dephasing channel damps off-diagonal density-matrix elements. Coherent hopping needs that coherence to transfer population.",
+        description: "A particle starts on the boundary, each imperfect drive cycle contains two hopping steps, and the readout tracks the population near the edge.",
+        evidence: "The proposed mechanism is that sufficiently strong interior dephasing interrupts coherent transfer out of the edge during repeated hopping steps.",
         visual: { kind: "sequence", items: [
-          { title: "Prepare", glyph: "nodes" },
-          { title: "Drive", glyph: "wave" },
-          { title: "Read out", glyph: "measure", emphasis: true },
+          { title: "Edge excitation", glyph: "nodes" },
+          { title: "Hopping current", glyph: "wave" },
+          { title: "Interior dephasing", glyph: "signal", emphasis: true },
         ] },
+        explanation: [
+          equation(String.raw`\frac{dP_{\mathrm{edge}}}{dt}=-\frac{i}{\hbar}\operatorname{Tr}(\rho[\Pi,H])`),
+          paragraph("Let ρ be the density matrix and Π the projector onto the first two sites. During a hopping step generated by H, terms that act entirely inside or entirely outside those sites commute with Π. The surviving terms connect the edge to the interior, so their contribution to the occupation current depends on the corresponding off-diagonal elements of ρ."),
+          paragraph("Site dephasing damps those off-diagonal elements while leaving diagonal populations unchanged by the dephasing itself. Applied to the interior, it can suppress the coherence that carries population across the boundary during the imperfect drive. The simulations test whether that suppression slows the accumulated leakage across successive cycles."),
+        ],
       },
       {
-        role: "evidence", section: "observable", heading: "The observable is occupation",
-        caption: "Add the probabilities at sites 1 and 2 after cycle n.",
-        description: "The edge observable includes the first two lattice sites. Sites farther into the bulk are outside this measurement.",
-        evidence: "The first two site occupations are summed to measure edge survival; the observable does not track phase coherence.",
-        latex: String.raw`P_{\mathrm{edge}}(n)=P_1(n)+P_2(n)`,
+        role: "evidence", section: "matched simulation comparison", heading: "The location of the dephasing controls the result",
+        caption: "Compare the same imperfect drive with interior dephasing, with dephasing everywhere, and with the timing errors alone.",
+        description: "The same timing errors are applied across cases. The outcome measures the first two site occupations after each cycle.",
+        evidence: "The simulations used timing errors alone as the baseline and followed edge occupation cycle by cycle. Uniform dephasing removed the advantage in the same simulation window.",
         visual: { kind: "comparison", items: [
-          { title: "First two sites", glyph: "interval", emphasis: true },
-          { title: "Remaining sites", glyph: "nodes" },
-        ] },
-      },
-      {
-        role: "limits", section: "discussion", heading: "Edge occupation leaves coherence open",
-        caption: "The advantage depends on where the dephasing acts. A useful superposition would need a separate test.",
-        description: "Selective interior dephasing showed an occupation advantage in the simulated regime. Applying dephasing everywhere removed that advantage.",
-        evidence: "Uniform dephasing removed the advantage in the same simulation window. The study leaves preservation of useful coherence open.",
-        visual: { kind: "comparison", items: [
+          { title: "Timing errors alone", glyph: "wave" },
           { title: "Interior only", glyph: "nodes", emphasis: true },
           { title: "All sites", glyph: "nodes" },
         ] },
+        explanation: [
+          paragraph("The three simulations start from the same edge excitation and repeat the same imperfect hopping drive. After each cycle, the readout adds the populations of the first two sites. This lets the authors compare population leaving a fixed edge region over many cycles, using the drive with timing errors alone as the reference."),
+          paragraph("Sufficiently strong interior dephasing slows the loss relative to that reference. Applying dephasing throughout the chain removes the gain in the same parameter window. This placement comparison tests whether damping the coherence across the boundary can slow leakage when the readout sites themselves are outside the dephasing region."),
+        ],
+      },
+      {
+        role: "limits", section: "interpretation of the edge observable", heading: "Longer edge occupation leaves phase coherence open",
+        caption: "Occupation is sensitive to the diagonal of the density matrix. A phase-sensitive measurement would test whether the edge stores a superposition.",
+        description: "A coherent edge superposition and an incoherent mixture can have the same occupations. A measurement of the off-diagonal element distinguishes them.",
+        evidence: "The edge readout sums the first two site occupations. The simulation leaves preservation of useful coherence open.",
+        visual: { kind: "comparison", items: [
+          { title: "Equal occupations", glyph: "interval" },
+          { title: "Different coherence", glyph: "wave", emphasis: true },
+        ] },
+        explanation: [
+          paragraph("Consider an equal-amplitude superposition and an incoherent mixture, both confined to the first two sites. Each gives occupation one half on each site, so even a site-resolved population measurement gives the same answer for both. Their off-diagonal density-matrix elements distinguish them."),
+          equation(String.raw`|\rho_{12}^{\mathrm{coh}}|=\tfrac{1}{2},\qquad |\rho_{12}^{\mathrm{mix}}|=0`),
+          paragraph("The simulated readout establishes retention of population in the edge region. A phase-sensitive measurement, such as interference between the two edge amplitudes, would be needed to determine whether the protocol also preserves the relative phase of the stored state."),
+        ],
       },
     ]),
   },
@@ -96,7 +117,7 @@ export const papers: readonly DemoPaper[] = [
     summary: demoSummary(sumsets, [
       {
         role: "finding", kind: "theorem", section: "proposition", heading: "Each separated pair adds a full interval",
-        caption: "Two blocks of width 2 starting at 0 and 6 produce three disjoint sum intervals.",
+        caption: "A union of equally sized integer blocks has an exact sumset count when the pairwise sums of their starts are separated. Each block pair then contributes one disjoint interval.",
         description: "The worked example places sum intervals at 0–2, 6–8, and 12–14. Each contributes three distinct integers.",
         evidence: "With k blocks of width m and separation of at least 2m − 1 between unordered start sums, each pair contributes a full distinct interval.",
         art: { motif: "interval", demo: "mathematics" },
@@ -105,30 +126,40 @@ export const papers: readonly DemoPaper[] = [
         ] },
       },
       {
-        role: "method", section: "proof", heading: "Group by unordered block pairs",
-        caption: "Add the block starts, then account for all within-block offsets.",
-        description: "Choose a pair of blocks, add their start positions, then let both offsets range from zero to m minus one.",
+        role: "reasoning", section: "pairwise block-sum argument", heading: "Every block pair produces a full integer interval",
+        caption: "Choosing a pair of blocks fixes the interval start. Varying the within-block offsets fills every integer up to its end.",
+        description: "Select two blocks, add their starts, and add the within-block offsets. The offset sums fill an interval of length 2m minus 1.",
         evidence: "All offsets from 0 to 2m − 2 occur, so each start sum generates an integer interval of length 2m − 1.",
         visual: { kind: "sequence", items: [
           { title: "Select a pair", glyph: "layers" },
           { title: "Add the starts", glyph: "signal" },
-          { title: "Add the offsets", glyph: "interval", emphasis: true },
+          { title: "Fill the interval", glyph: "interval", emphasis: true },
         ] },
+        explanation: [
+          equation(String.raw`B_i+B_j=a_i+a_j+\{0,\dots,2m-2\}`),
+          paragraph("Each block Bᵢ consists of m consecutive integers beginning at aᵢ. Adding one element of Bᵢ and one of Bⱼ fixes the contribution from the starts at aᵢ+aⱼ. The remaining contribution is the sum of two offsets, each between 0 and m−1. Hence the total offset is at most 2m−2. The key step is showing that every intermediate offset occurs."),
+          equation(String.raw`u=\min(r,m-1),\quad v=r-u`),
+          paragraph("For a target offset r in that range, put as much as possible into the first offset u. If r exceeds m−1, the remainder v is at most m−1 because r is at most 2m−2. Both offsets are therefore legal, and their sum is r. Each block pair contributes a full interval of 2m−1 integers."),
+        ],
       },
       {
-        role: "evidence", kind: "theorem", section: "proposition", heading: "An exact count",
-        caption: "With enough separation, multiply the number of unordered pairs by the width of each sum interval.",
+        role: "reasoning", kind: "theorem", section: "separation hypothesis and exact count", heading: "An exact count",
+        caption: "When distinct unordered block pairs have separated start sums, their intervals contribute independently.",
         description: "There are k(k + 1)/2 pairs of blocks and 2m − 1 integers per sum interval. The separation condition makes the intervals disjoint.",
         evidence: "The disjoint interval argument gives k(k + 1)(2m − 1)/2 for the size of the sumset.",
-        latex: String.raw`|A+A|=\frac{k(k+1)}{2}(2m-1)`,
         visual: { kind: "comparison", items: [
           { title: "Block pairs", glyph: "layers" },
-          { title: "Interval width", glyph: "interval", emphasis: true },
+          { title: "Integers per pair", glyph: "interval", emphasis: true },
         ] },
+        explanation: [
+          equation(String.raw`|A+A|=\frac{k(k+1)}{2}(2m-1)`),
+          paragraph("Let A be the union of k blocks of width m. The theorem assumes the sums of the starts for distinct unordered index pairs differ by at least 2m−1, with self-pairs included. An interval beginning at s ends at s+2m−2, so the next one begins beyond its last integer. Every integer in the sumset thus belongs to exactly one pair interval."),
+          paragraph("There are k self-pairs and k(k−1)/2 pairs of different blocks. Because addition commutes, reversing a pair contributes the same interval. Multiplying the number of unordered pairs by the number of integers per interval gives the exact count."),
+        ],
       },
       {
-        role: "limits", section: "discussion", heading: "Coincident starts change the count",
-        caption: "For equally spaced starts 0, 4, 8, both 0 + 8 and 4 + 4 produce the interval at 8.",
+        role: "reasoning", kind: "assumption", section: "coincident pair sums", heading: "Coincident starts change the count",
+        caption: "The starts 0, 4, and 8 give the same sum interval for two different pairs. The separation hypothesis rules out this double count.",
         description: "The worked example shows five distinct sum intervals. Two different pairs share the sum interval starting at eight.",
         evidence: "Equally spaced starts can share pair sums. Counting all pairs as distinct then overcounts the sumset.",
         visual: { kind: "number-line", start: 0, end: 18, intervals: [
@@ -136,6 +167,10 @@ export const papers: readonly DemoPaper[] = [
           { start: 8, end: 10, label: "8–10" }, { start: 12, end: 14, label: "12–14" },
           { start: 16, end: 18, label: "16–18" },
         ] },
+        explanation: [
+          paragraph("Take blocks of width two starting at 0, 4, and 8. The first and last starts add to eight, as do two copies of the middle start. Both pairs therefore contribute the integers 8, 9, and 10. The remaining pairs start their intervals at 0, 4, 12, and 16, so none of those intervals overlap."),
+          paragraph("The repeated start sum reduces six unordered pairs to five distinct intervals, giving 15 integers. This shows why the separation hypothesis applies to the sums of starts. The original blocks can be well separated while two of their pair sums still coincide exactly."),
+        ],
       },
     ]),
   },
@@ -147,33 +182,45 @@ export const papers: readonly DemoPaper[] = [
     summary: demoSummary(transit, [
       {
         role: "finding", section: "abstract", heading: "Precise timings help recover simulated moon signals",
-        caption: "A moon can shift a planet’s transit time. In the simulated comparison, weighting precise transits improved recovery when timing errors varied.",
+        caption: "A moon can shift when a planet transits. In the simulations, weighting transits by timing precision improved recovery of injected periodic shifts when precision varied substantially.",
         description: "A planet and moon move around a shared center. The planet can cross sooner or later than expected. The arrangement is a schematic, not an observed orbit.",
         evidence: "The fictional abstract reports improved recovery of injected periodic timing shifts when transit timing uncertainties varied substantially.",
         visual: { kind: "schematic", scene: "transit" },
         art: { motif: "orbit", demo: "astronomy" },
       },
       {
-        role: "method", section: "abstract", heading: "Inject a shift, then fit the timings",
-        caption: "Compare a precision-weighted fit with an equally weighted fit on the same simulated transits.",
+        role: "reasoning", section: "abstract", heading: "Inject a shift, then fit the timings",
+        caption: "Both fits try to recover the same injected shifts from the same simulated transit series.",
         description: "A schematic shows five simulated transit times. Two events shift, and the same five times are fit with equal weights and with precision weights.",
         evidence: "The comparison used simulated transit-time series with periodic shifts and evaluated precision-weighted versus equally weighted fits.",
         visual: { kind: "schematic", scene: "transit-method" },
+        explanation: [
+          paragraph("An unperturbed transit ephemeris predicts a sequence of mid-transit times spaced by one orbital period. The timing residual is the displacement of each event from that sequence. The simulation inserts a periodic component into the timings, so the signal the fit is meant to recover is known before the comparison."),
+          paragraph("Both fits receive the same simulated events with the same timing uncertainties. One assigns the same weight to every event, while the other gives more weight to precise timings. Comparing recovery against the known injected signal isolates what the change in weighting does under the simulated conditions."),
+        ],
       },
       {
-        role: "evidence", section: "abstract", heading: "A narrower uncertainty gets more weight",
-        caption: "The timeline illustrates the weighting rule. Its markers and intervals are schematic.",
+        role: "reasoning", section: "abstract", heading: "A narrower uncertainty gets more weight",
+        caption: "Inverse-variance weighting increases the influence of precise timings when the fit recovers the injected pattern.",
         description: "A transit with a short uncertainty interval carries greater weight than one with a longer uncertainty interval.",
         evidence: "The abstract specifies inverse-variance weighting and gives no measured transit times or numerical detection rates.",
-        latex: String.raw`w_i=\frac{1}{\sigma_i^2}`,
         visual: { kind: "schematic", scene: "transit-weights" },
+        explanation: [
+          equation(String.raw`w_i=\frac{1}{\sigma_i^2}`),
+          paragraph("The weight wᵢ for transit i is set by its timing standard uncertainty σᵢ. In a least-squares interpretation, two events with the same absolute fit residual contribute differently if their uncertainties differ. Halving the timing uncertainty gives the residual four times the weight, so the fitted periodic pattern is more sensitive to the precise event."),
+          paragraph("If all timings have the same uncertainty, the weights scale the objective by a common factor and leave the best fit unchanged. The reported improvement occurs when timing precision varies substantially, making the relative weights matter to recovery of the injected pattern."),
+        ],
       },
       {
-        role: "limits", section: "abstract", heading: "A timing signal has multiple explanations",
-        caption: "The abstract supports a simulation result. A claim about an observed moon would require independent evidence.",
+        role: "limits", section: "abstract", heading: "Recovering a periodic signal leaves its cause open",
+        caption: "Recovery of a known signal in simulation and identification of a moon from telescope data are separate questions.",
         description: "A moon or another planet could cause a timing shift. The abstract describes a simulation and provides no observational confirmation of a moon.",
         evidence: "The abstract describes simulations and gives no observational confirmation of an exomoon.",
         visual: { kind: "schematic", scene: "transit-limits" },
+        explanation: [
+          paragraph("In the simulation the authors know both the timing pattern and its origin because they inserted it. A telescope supplies a series of transit times and uncertainties. Recovering a periodic component from those times establishes a pattern in the residuals, and both a moon and gravitational perturbations from another planet can generate such a pattern."),
+          paragraph("The reported gain therefore concerns sensitivity to an injected signal. Identifying a moon would require comparing the gravitational models against data capable of distinguishing their predictions. Better weighting can sharpen the recovered timing pattern and improve the precision with which those predictions are tested."),
+        ],
       },
     ], true),
   },
@@ -185,42 +232,54 @@ export const papers: readonly DemoPaper[] = [
     summary: demoSummary(perovskite, [
       {
         role: "finding", section: "results", heading: "Under weak compression, the lattice tilts",
-        caption: "In the modeled layers, adjacent octahedra rotate while their average bond lengths change only slightly.",
+        caption: "In the modeled perovskite, weak in-plane compression narrows the metal–halide–metal angle with little change in mean bond length. Letting the octahedra tilt lowers the energy.",
         description: "The first structural schematic has aligned octahedra. Under weak in-plane compression, the second shows rotated octahedra with approximately unchanged bond lengths. The drawing is not to scale.",
         evidence: "At small compressive strains the simulated metal–halide–metal angle fell, while average metal–halide bond lengths changed only slightly.",
         visual: { kind: "schematic", scene: "perovskite" },
         art: { motif: "lattice", demo: "materials" },
       },
       {
-        role: "method", section: "methods", heading: "Hold the strain fixed and vary the tilt",
-        caption: "Compare calculations under the same in-plane compression, with the cell height allowed to relax.",
+        role: "reasoning", section: "fixed-strain energy comparison", heading: "The strain is held fixed while the tilt is released",
+        caption: "Two calculations at the same imposed strain isolate the energetic effect of letting the octahedra tilt.",
         description: "The two calculation branches hold the same strain. One fixes the unstrained octahedral angles and the other relaxes them.",
-        evidence: "The model evaluated both fixed-tilt and relaxed configurations at each imposed in-plane strain.",
+        evidence: "At each imposed in-plane strain the cell height could relax. The relaxed-tilt calculation had lower total energy than the fixed-tilt calculation in the small-strain regime.",
         visual: { kind: "comparison", items: [
           { title: "Fixed tilt", glyph: "lattice" },
           { title: "Relaxed tilt", glyph: "lattice", emphasis: true },
         ] },
+        explanation: [
+          paragraph("The energy comparison holds the imposed biaxial strain fixed and allows the cell height to relax in both calculations. In one calculation the octahedral tilts remain at their unstrained values. The other lets them relax, so the fixed-tilt configurations are a subset of the geometries available to the relaxed calculation."),
+          paragraph("That relationship allows the relaxed energy to fall or stay unchanged. Under weak compression the reported decrease shows that freeing the tilts gives access to a lower-energy configuration at the same imposed strain. The bond lengths and linkage angles then identify how the relaxed structure accommodates that compression."),
+        ],
       },
       {
-        role: "evidence", section: "structural analysis", heading: "The angle reveals the tilt",
-        caption: "In a symmetric tilt pattern, an angle θ between neighboring bonds corresponds to tilt magnitude φ.",
-        description: "The structural comparison tracks the metal–halide–metal angle. A smaller angle corresponds to a larger rotation.",
-        evidence: "The relaxed-tilt calculation had lower total energy than the fixed-tilt calculation in the small-strain regime.",
-        latex: String.raw`\phi=\frac{180^\circ-\theta}{2}`,
+        role: "reasoning", section: "structural analysis", heading: "The shared bond angle controls the in-plane span",
+        caption: "In a symmetric linkage, decreasing the metal–halide–metal angle shortens the distance between neighboring metal sites at fixed bond length.",
+        description: "The metal positions and their shared halide form a triangle. A smaller angle at the halide brings the metal sites closer at equal bond length.",
+        evidence: "The structural analysis distinguishes changes in metal–halide bond length from changes in the angle at the shared halide.",
         visual: { kind: "sequence", items: [
-          { title: "Measure θ", glyph: "measure" },
-          { title: "Infer φ", glyph: "lattice", emphasis: true },
+          { title: "Measure bond angle", glyph: "measure" },
+          { title: "Infer lattice tilt", glyph: "lattice", emphasis: true },
         ] },
+        explanation: [
+          equation(String.raw`d=2\ell\sin(\theta/2)=2\ell\cos\phi`),
+          paragraph("Two neighboring metal sites and the halide they share form an isosceles triangle in the equal-bond approximation. The metal–halide bond length is ℓ, the angle at the halide is θ, and the metal–metal spacing d is the base. Bisecting the triangle gives the sine relation. For symmetric tilt by φ, the linkage bends by twice that angle away from a straight line, giving the cosine form."),
+          paragraph("Increasing the tilt reduces the projection of both bonds onto the metal–metal axis even with ℓ fixed. This is the geometric mechanism that lets the in-plane spacing contract while the individual metal–halide bonds change very little."),
+        ],
       },
       {
-        role: "limits", section: "discussion", heading: "Real films add temperature and defects",
-        caption: "The result describes one ideal crystal at zero temperature. A film measurement would test whether that pattern persists.",
-        description: "The calculation assumes idealized zero-temperature layers. Finite-temperature motion and defects are outside the modeled result.",
-        evidence: "The zero-temperature result is specific to the modeled structure and does not account for thermal motion or defects.",
+        role: "evidence", kind: "evidence", section: "structural interpretation of the energy comparison", heading: "The angle and the energy point to the same response",
+        caption: "A lower energy with released tilts and a nearly unchanged mean bond length support an angular response to weak compression.",
+        description: "At the same imposed compression, the angle changes appreciably while the mean metal–halide bond length changes only slightly.",
+        evidence: "At weak compression, the relaxed calculation has both a smaller metal–halide–metal angle and lower energy than the fixed-tilt result, with little change in mean bond length.",
         visual: { kind: "comparison", items: [
-          { title: "Modeled", glyph: "layers", emphasis: true },
-          { title: "Open question", glyph: "lattice" },
+          { title: "Angle decreases", glyph: "lattice", emphasis: true },
+          { title: "Bonds change little", glyph: "interval" },
         ] },
+        explanation: [
+          paragraph("In the relaxed structure under weak compression, the metal–halide–metal angle decreases while the mean metal–halide bond length changes only slightly. The angle measures bending at the shared halide. Together with the projection relation, these structural observables support rotation of linked octahedra as the main way the model reduces its in-plane span in this regime."),
+          paragraph("The matched-strain comparison establishes that the structure can lower its energy when the tilt is allowed to change. The structural readout identifies the accompanying deformation. Taken together, the two observations connect the energetic preference for the relaxed configuration to the narrowing of the linkage angle."),
+        ],
       },
     ]),
   },

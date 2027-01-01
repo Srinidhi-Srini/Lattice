@@ -38,7 +38,7 @@ def test_storyboard_places_art_on_cover_and_branches_into_supported_relationship
         "items": [{"title": "Fixed chamber", "glyph": "layers"}, {"title": "Outdoor untested", "glyph": "orbit"}],
     })
     summary = assemble(inventory, draft)
-    assert summary["formatVersion"] == 2 and summary["slides"][0]["art"]["motif"] == "measure"
+    assert summary["formatVersion"] == 3 and summary["slides"][0]["art"]["motif"] == "measure"
     assert all("art" not in slide for slide in summary["slides"][1:])
     assert summary["slides"][-1]["visual"]["direction"] == "in"
     draft["slides"][-1]["items"][0]["title"] = "This label has too many words"

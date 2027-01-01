@@ -2,9 +2,15 @@
 
 ## Visual direction
 
-The first slide pairs a science-magazine illustration with a compact explanatory diagram and the paper's technical advance. The art is label-free and visibly identified as a concept illustration. Each later slide has one textbook-style diagram with thin lines, a charcoal field, a fine dot grid, and one area of emphasis. Short labels sit inside the graphic. A headline and prose underneath carry the explanation. The visual and explanation share the slide, with room for accessible text and mobile reflow.
+The first slide pairs a science-magazine illustration with a compact explanatory diagram and the paper's technical advance. The art is label-free and visibly identified as a concept illustration. Each later slide has one textbook-style diagram with thin lines, a charcoal field, a fine dot grid, and one area of emphasis. Short labels sit inside the graphic. A headline and technical explanation sit beneath it, with display math where the argument calls for it. The visual and explanation share the slide, with room for accessible text and mobile reflow.
 
 The astronomy sequence is the reference. The method shifts two of the same five illustrative transit markers. The evidence slide aligns both uncertainty intervals on a common center so the difference in width is clear. The limits slide shows two explanations for the same timing shift.
+
+## Explanations beneath the figures
+
+Choose one central technical contribution and make each later slide advance that same line of reasoning. A theory explainer states the main result and its hypotheses, then walks through the proof step that makes it work. An empirical or computational explainer unpacks the comparison and explains what its outcome supports. Give definitions, model details, and limitations space where they change how a reader understands the discovery.
+
+Use a short cover caption. For later slides, assume the background of an advanced undergraduate in the paper’s broad field. Aim for 85 to 130 words that explain the key step and connect it to the central finding. Display a sourced equation when it states the main result, makes a decisive inference easier to see, or supplies an essential step in the argument. Define its notation and explain what follows. Use prose alone whenever that carries the argument clearly. Reserve discussion of broader uncertainty for a focused limits slide when warranted. The pipeline reads bounded passages around cited evidence, prioritizes display equations from results and proofs, and includes the central finding’s evidence reference on every slide.
 
 ## What gets drawn
 
@@ -38,4 +44,4 @@ For live papers, a deterministic motif supplies the cover treatment by default. 
 
 ## Format and rollout
 
-The new storyboard format adds one cover illustration brief, visual glyphs, and branching diagrams. New slides use labels of up to four words and a single optional emphasis. The archive can still read the first storyboard format. An approved earlier summary stays visible until its replacement is reviewed. Existing archives apply the [v2 migration](../supabase/visual_archive_v2.sql). A new database takes the [complete archive schema](../supabase/visual_archive.sql).
+The archive reads all three storyboard formats. The current format adds a shared finding reference and technical explanation blocks to the figure system. An approved earlier summary stays visible until its replacement is reviewed. Existing archives apply the [technical explainer migration](../supabase/visual_archive_v3.sql). A new database takes the [complete archive schema](../supabase/visual_archive.sql).

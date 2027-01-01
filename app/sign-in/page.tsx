@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { CircleUserRound } from "lucide-react";
+import { AccountPanel } from "@/components/AccountPanel";
 import { Header } from "@/components/Header";
-import { archiveMode } from "@/lib/archive";
+import { accountReturn } from "@/lib/reader";
 
-export const metadata: Metadata = { title: "Accounts" };
+export const metadata: Metadata = { title: "Account" };
 
-export default function AccountPage() {
-  const live = archiveMode() === "live";
+export default async function AccountPage({ searchParams }: PageProps<"/sign-in">) {
+  const { next } = await searchParams;
   return (
     <>
       <Header />
-      <main id="content" className="shell standalone">
-        <div className="empty-state">
-          <CircleUserRound size={32} aria-hidden />
-          <h1>{live ? "Bookmarks are stored in this browser" : "Accounts are unavailable in this demo"}</h1>
-          <p>{live ? "Use the save button on an archive paper to add it to your local collection." : "You can bookmark any demo paper. Saved papers stay in this browser."}</p>
-          <Link className="primary-button" href="/saved">View saved papers</Link>
-        </div>
+      <main id="content" className="shell standalone account-page">
+        <AccountPanel next={accountReturn(typeof next === "string" ? next : undefined)} />
       </main>
     </>
   );

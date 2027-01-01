@@ -23,11 +23,24 @@ describe("fictional visual demo fixtures", () => {
       expect(isVisualSummary(paper.summary, paper.id, true)).toBe(true);
       expect(paper.summary.slides[0].art?.demo).toBeTruthy();
       expect(paper.summary.slides.slice(1).every((slide) => !slide.art)).toBe(true);
-      expect(paper.summary.slides.map((slide) => slide.role)).toEqual(["finding", "method", "evidence", "limits"]);
-      for (const slide of paper.summary.slides) {
-        if (slide.latex) {
-          expect(validMath(slide.latex)).toBe(true);
-          expect(katex.renderToString(slide.latex, { trust: false, throwOnError: true })).toContain("class=\"katex\"");
+      const central = paper.summary.centralEvidenceId;
+      expect(central).toBeTruthy();
+      expect(paper.summary.slides[0].explanation).toBeUndefined();
+      const laterSlides = paper.summary.slides.slice(1);
+      expect(laterSlides.some((slide) => slide.explanation?.some((block) => block.kind === "equation"))).toBe(true);
+      expect(laterSlides.some((slide) => slide.explanation?.every((block) => block.kind === "paragraph"))).toBe(true);
+
+      for (const slide of laterSlides) {
+        expect(slide.evidenceIds).toContain(central);
+        const explanation = slide.explanation ?? [];
+        const paragraphs = explanation.filter((block) => block.kind === "paragraph");
+        const equations = explanation.filter((block) => block.kind === "equation");
+        const words = paragraphs.map((block) => block.text).join(" ").split(/\s+/).length;
+        expect(words).toBeGreaterThanOrEqual(80);
+        expect(words).toBeLessThanOrEqual(140);
+        for (const block of equations) {
+          expect(validMath(block.latex)).toBe(true);
+          expect(katex.renderToString(block.latex, { trust: false, throwOnError: true })).toContain("class=\"katex\"");
         }
       }
     }

@@ -6,6 +6,7 @@ import { useState, type CSSProperties } from "react";
 import type { CoverArt, Evidence, Scene, Slide, Visual, VisualItem } from "@/lib/types";
 import { Transit, TransitLimits, TransitMethod, TransitWeights } from "./AstronomyDiagrams";
 import { GraphicGlyph } from "./GraphicGlyph";
+import { MathBlock } from "./MathBlock";
 
 function Chain({ isolated }: { isolated: boolean }) {
   return (
@@ -186,12 +187,13 @@ function visualLabel(visual: Visual, illustrative: boolean) {
   }
 }
 
-export function VisualExplainer({ slide, evidence, illustrative = false, enlarged = false, legacy = false }: {
+export function VisualExplainer({ slide, evidence, illustrative = false, enlarged = false, legacy = false, active = false }: {
   slide: Slide;
   evidence: readonly Evidence[];
   illustrative?: boolean;
   enlarged?: boolean;
   legacy?: boolean;
+  active?: boolean;
 }) {
   const { visual, art } = slide;
   const oldItems = legacy && (visual.kind === "comparison" || visual.kind === "sequence") ? visual.items : [];
@@ -212,7 +214,13 @@ export function VisualExplainer({ slide, evidence, illustrative = false, enlarge
       </div>
       <figcaption>
         {!enlarged && <h3>{slide.heading}</h3>}
-        <p>{slide.caption}</p>
+        {slide.explanation && !enlarged
+          ? <div className="technical-copy">
+              {slide.explanation.map((block, index) => block.kind === "paragraph"
+                ? <p key={index}>{block.text}</p>
+                : <MathBlock key={index} latex={block.latex} active={active} />)}
+            </div>
+          : <p>{slide.caption}</p>}
         {oldItems.some((item) => item.detail) && <ul className="legacy-figure-notes">
           {oldItems.filter((item) => item.detail).map((item, index) => <li key={index}>{item.title} · {item.detail}</li>)}
         </ul>}

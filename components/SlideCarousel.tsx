@@ -1,15 +1,17 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import type { VisualSummary } from "@/lib/types";
 import { VisualExplainer } from "./VisualExplainer";
 import { MathBlock } from "./MathBlock";
+import { PostActions } from "./PostActions";
 
 const slideLabels = {
   finding: "Key finding",
   context: "Context",
   method: "How it works",
+  reasoning: "Reasoning",
   evidence: "Evidence",
   limits: "Limits",
 };
@@ -18,12 +20,17 @@ function slideLeft(viewport: HTMLDivElement, slide: Element) {
   return viewport.scrollLeft + slide.getBoundingClientRect().left - viewport.getBoundingClientRect().left;
 }
 
-export function SlideCarousel({ summary, title, detail = false }: { summary: VisualSummary; title: string; detail?: boolean }) {
+const subscribeToHydration = () => () => {};
+
+export function SlideCarousel({ summary, title, paperId, href, detail = false, initialSlide = 0 }: {
+  summary: VisualSummary; title: string; paperId: string; href: string; detail?: boolean; initialSlide?: number;
+}) {
   const { slides, evidence, sourceRefs, sourceScope } = summary;
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState(initialSlide);
   const [dialogKind, setDialogKind] = useState<"source" | "graphic">("source");
   const [zoom, setZoom] = useState(1);
-  const activeIndex = useRef(0);
+  const interactive = useSyncExternalStore(subscribeToHydration, () => true, () => false);
+  const activeIndex = useRef(initialSlide);
   const viewport = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogTitle = useId();
@@ -73,7 +80,13 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
     return () => resize.disconnect();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    const slide = element?.children[initialSlide];
+    if (element && slide) element.scrollTo({ left: slideLeft(element, slide), behavior: "instant" });
+  }, [initialSlide]);
+
+  useLayoutEffect(() => {
     const element = viewport.current;
     const slide = element?.children[current];
     if (!element || !slide) return;
@@ -92,7 +105,7 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
   }, [current]);
 
   function handleKeys(event: KeyboardEvent<HTMLElement>) {
-    if (dialog.current?.open) return;
+    if (dialog.current?.open || (event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable]"))) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 
@@ -112,26 +125,18 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
               <span className="slide-label">{slideLabels[slide.role]}</span>
               {abstractOnly && <span className="abstract-scope">Abstract only</span>}
             </div>
-            <VisualExplainer slide={slide} evidence={evidence} illustrative={illustrative} legacy={summary.formatVersion === 1} />
+            <VisualExplainer slide={slide} evidence={evidence} illustrative={illustrative} legacy={summary.formatVersion === 1} active={index === current} />
             {slide.latex && <MathBlock latex={slide.latex} active={index === current} />}
           </div>
         ))}
       </div>
-      <div className="visual-tools">
-        <button className="card-action" type="button" onClick={() => openDialog("source")}>
-          <FileText size={15} aria-hidden /> View source
-        </button>
-        {detail && <button className="card-action" type="button" onClick={() => openDialog("graphic")}>
-          <Maximize2 size={15} aria-hidden /> Enlarge graphic
-        </button>}
-      </div>
       <div className="slide-controls">
         <button type="button" className="arrow-control" aria-label="Previous slide"
-          onClick={() => goTo(current - 1)} disabled={current === 0}><ChevronLeft size={18} aria-hidden /></button>
+          onClick={() => goTo(current - 1)} disabled={!interactive || current === 0}><ChevronLeft size={18} aria-hidden /></button>
         <div className="slide-dots" role="group" aria-label="Choose slide">
           {slides.map((slide, index) => (
             <button type="button" key={slide.heading} aria-label={`Go to slide ${index + 1}`}
-              aria-current={index === current ? "true" : undefined} onClick={() => goTo(index)}>
+              aria-current={index === current ? "true" : undefined} disabled={!interactive} onClick={() => goTo(index)}>
               <span />
             </button>
           ))}
@@ -140,7 +145,16 @@ export function SlideCarousel({ summary, title, detail = false }: { summary: Vis
           <span className="sr-only">Slide </span>{current + 1} / {count}
         </span>
         <button type="button" className="arrow-control" aria-label="Next slide"
-          onClick={() => goTo(current + 1)} disabled={current === count - 1}><ChevronRight size={18} aria-hidden /></button>
+          onClick={() => goTo(current + 1)} disabled={!interactive || current === count - 1}><ChevronRight size={18} aria-hidden /></button>
+      </div>
+      <PostActions id={paperId} href={href} slide={current + 1} demo={illustrative} />
+      <div className="visual-tools">
+        <button className="card-action" type="button" disabled={!interactive} onClick={() => openDialog("source")}>
+          <FileText size={15} aria-hidden /> View source
+        </button>
+        {detail && <button className="card-action" type="button" disabled={!interactive} onClick={() => openDialog("graphic")}>
+          <Maximize2 size={15} aria-hidden /> Enlarge graphic
+        </button>}
       </div>
       <dialog ref={dialog} className="visual-dialog" aria-labelledby={dialogTitle}
         onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>

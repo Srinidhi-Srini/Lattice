@@ -24,7 +24,7 @@ def test_offline_contract_has_chart_proof_pdf_and_abstract():
     }
 
 
-@pytest.mark.parametrize("mutation", ["fabricated", "reference", "unit", "baseline", "scope", "missing_method"])
+@pytest.mark.parametrize("mutation", ["fabricated", "reference", "unit", "baseline", "scope", "missing_reasoning", "drift", "descriptor"])
 def test_editorial_validation_fails_closed(mutation):
     _, inventory, draft = next(drafts())
     draft = deepcopy(draft)
@@ -38,8 +38,12 @@ def test_editorial_validation_fails_closed(mutation):
         inventory.evidence[1]["measurement"]["baseline"] = True
     elif mutation == "scope":
         draft["slides"][-1]["evidenceIds"] = draft["slides"][0]["evidenceIds"]
+    elif mutation == "missing_reasoning":
+        draft["slides"][1]["role"] = "evidence"
+    elif mutation == "drift":
+        draft["slides"][1]["evidenceIds"].remove(draft["centralEvidenceId"])
     else:
-        draft["slides"][1]["role"] = "context"
+        draft["slides"][1]["explanation"] = [{"kind": "paragraph", "text": "Compare the sensors."}]
     with pytest.raises(StoryboardError):
         assemble(inventory, draft)
 
@@ -67,15 +71,44 @@ def test_figure_requires_permitted_license_same_revision_and_no_third_party_cred
 
 def test_only_located_safe_equations_can_be_added_to_a_live_slide():
     example, _, draft = next(drafts())
+    latex = r"t_{\mathrm{ins}}-t_{\mathrm{base}}=6\,\mathrm{s}"
     data = (FIXTURES / "experiment.html").read_bytes().replace(
-        b"</p></section>", rb'</p><math alttext="\frac{x}{2}"><mi>x</mi></math></section>', 1,
+        b"</figure></section>", f'</figure><math display="block" alttext="{latex}"><mi>t</mi></math></section>'.encode(), 1,
     )
     evidence = article_inventory(data, example)
     identity = next(iter(evidence.equations))
-    draft["slides"][1]["evidenceIds"].append(identity)
-    draft["slides"][1]["formulaEvidenceId"] = identity
-    assert assemble(evidence, draft)["slides"][1]["latex"] == r"\frac{x}{2}"
-    assert not article_inventory(data.replace(rb"\frac", rb"\href"), example).equations
+    slide = draft["slides"][2]
+    formula = {"kind": "equation", "formulaEvidenceId": identity}
+    paragraphs = slide["explanation"]
+    slide["explanation"] = [formula, *paragraphs]
+    with pytest.raises(StoryboardError, match="does not belong to this slide"):
+        assemble(evidence, draft)
+    slide["evidenceIds"].append(identity)
+    slide["explanation"] = [formula, {"kind": "paragraph", "text": "Insulation delays response at the same endpoint."}]
+    with pytest.raises(StoryboardError, match="60 or more words"):
+        assemble(evidence, draft)
+    slide["explanation"] = [formula, *paragraphs]
+    assert assemble(evidence, draft)["slides"][2]["explanation"][0] == {
+        "kind": "equation", "evidenceId": identity, "latex": latex,
+    }
+    assert not article_inventory(data.replace(rb"\mathrm", rb"\href"), example).equations
+
+
+def test_article_inventory_prioritizes_display_math_from_results_with_dense_evidence():
+    body = (FIXTURES / "experiment.html").read_text()
+    background = "".join(
+        f'<section id="method-{i}"><h2>Method {i}</h2>'
+        f'<p>We repeated calibration in chamber {i} to measure the delay under controlled temperatures.</p>'
+        f'<p>The chamber {i} measurement used the same sensor alignment under the controlled load.</p>'
+        f'<math display="block" alttext="x_{{{i}}}"><mi>x</mi></math></section>'
+        for i in range(24)
+    )
+    body = body.replace('<section id="results">', background + '<section id="results">')
+    body = body.replace('<h2>Results</h2>', '<h2>Results</h2><math display="block" alttext="y=z"><mi>y</mi></math>')
+    inventory = article_inventory(body.encode(), paper(1, "Test", "physics.ins-det"))
+    assert len(inventory.evidence) == 48
+    assert len(inventory.equations) == 8
+    assert next(iter(inventory.equations.values())) == "y=z"
 
 
 def test_acquisition_visits_html_then_pdf_then_abstract():
@@ -167,3 +200,31 @@ def test_arxiv_delays_redirect_and_retry_without_a_real_wait():
     assert waits == [3.5, 7]
     with pytest.raises(ValueError):
         client.download("https://example.org/other", ("text/html",), 10)
+
+
+def test_language_model_receives_located_passages_and_keeps_a_single_cited_finding(monkeypatch):
+    from types import SimpleNamespace
+
+    from pipeline.storyboard import GeminiStoryboard
+
+    _, inventory, draft = next(drafts())
+    captured = {}
+
+    def generate_content(**kwargs):
+        captured.update(json.loads(kwargs["contents"]))
+        return SimpleNamespace(text=json.dumps(draft))
+
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr("pipeline.storyboard.genai.Client", lambda **_kwargs: client)
+    summary = GeminiStoryboard("fixture-key", "fixture-model").create(inventory)
+    assert summary["centralEvidenceId"] == draft["centralEvidenceId"]
+    assert all(summary["centralEvidenceId"] in slide["evidenceIds"] for slide in summary["slides"])
+    assert any("isolate the effect of insulation" in text for text in captured["sourcePassages"].values())
+    assert "sourcePassages" not in summary
+
+
+def test_a_proof_can_devote_all_later_slides_to_reasoning_without_a_limits_slide():
+    proof = offline_papers()[1]["summary"]
+    assert [slide["role"] for slide in proof["slides"]] == ["finding", "reasoning", "evidence", "reasoning"]
+    assert "explanation" not in proof["slides"][0]
+    assert all(slide["explanation"] for slide in proof["slides"][1:])
